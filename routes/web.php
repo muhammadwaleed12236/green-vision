@@ -407,6 +407,7 @@ Route::delete('/journal-voucher/{id}', [App\Http\Controllers\JournalVoucherContr
 
 // ========================= BUSINESS REPORT ROUTES =========================
 Route::get('/business-report', [App\Http\Controllers\BusinessReportController::class, 'index'])->name('business-report.index');
+Route::get('/profit-loss-report', [App\Http\Controllers\ProfitReportController::class, 'index'])->name('profit-loss-report');
 
 // ========================= QA TESTING ROUTES =========================
 Route::get('/qa-dashboard', [QATestController::class, 'dashboard'])->name('qa.dashboard');

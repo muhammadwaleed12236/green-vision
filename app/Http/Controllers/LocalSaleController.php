@@ -137,6 +137,7 @@ class LocalSaleController extends Controller
                 'qty' => json_encode($qtys),
                 'manual_sqft' => json_encode($manualSqfts),
                 'rate' => json_encode($rates), // Added rate also
+                'cost_price' => json_encode($this->snapshotItemCosts($items, $itemIds)),
                 'amount' => json_encode($amounts),
 
                 'grand_total' => $grossTotal,
@@ -901,6 +902,17 @@ class LocalSaleController extends Controller
             }
 
             // 3. Update the LocalSale model
+            $existingCosts = ($oldType === 'sale' && !empty($sale->cost_price))
+                ? (json_decode($sale->cost_price, true) ?? [])
+                : [];
+            $existingItems = json_decode($sale->item, true) ?? [];
+            $newCosts = $this->snapshotItemCosts($finalItems);
+            foreach ($finalItems as $idx => $itName) {
+                if (isset($existingItems[$idx]) && $existingItems[$idx] === $itName && isset($existingCosts[$idx])) {
+                    $newCosts[$idx] = $existingCosts[$idx];
+                }
+            }
+
             $sale->update([
                 'party_type' => $request->party_type,
                 'customer_id' => $request->customer_id,
@@ -911,6 +923,7 @@ class LocalSaleController extends Controller
                 'unit' => json_encode($finalUnits),
                 'qty' => json_encode($finalQtys),
                 'rate' => json_encode($finalRates),
+                'cost_price' => json_encode($newCosts),
                 'amount' => json_encode($finalAmounts),
                 'grand_total' => array_sum($finalAmounts),
                 'discount_value' => $request->gross_discount ?? 0,
@@ -1165,11 +1178,13 @@ class LocalSaleController extends Controller
                     }
                 }
 
+                $saleItems = json_decode($sale->item, true) ?? [];
                 $sale->update([
                     'sale_type' => 'sale',
                     'job_status' => 'completed',
                     'delivery_date' => null,
                     'notify_days_before' => 0,
+                    'cost_price' => !empty($sale->cost_price) ? $sale->cost_price : json_encode($this->snapshotItemCosts($saleItems)),
                 ]);
             }
 
@@ -1397,11 +1412,13 @@ class LocalSaleController extends Controller
                     }
                 }
 
+                $saleItems = json_decode($sale->item, true) ?? [];
                 $sale->update([
                     'sale_type' => 'sale',
                     'job_status' => 'completed',
                     'delivery_date' => null,
                     'notify_days_before' => 0,
+                    'cost_price' => !empty($sale->cost_price) ? $sale->cost_price : json_encode($this->snapshotItemCosts($saleItems)),
                 ]);
             }
 
@@ -1468,5 +1485,29 @@ class LocalSaleController extends Controller
         }
 
         return $result;
+    }
+
+    /**
+     * Snapshot each sold item's wholesale_price at the time of sale so future purchase price changes
+     * do not retroactively alter historical sale cost and profit.
+     */
+    protected function snapshotItemCosts(array $items, array $itemIds = []): array
+    {
+        $costs = [];
+        foreach ($items as $idx => $itemName) {
+            if (empty($itemName)) {
+                $costs[] = 0;
+                continue;
+            }
+            $product = null;
+            if (!empty($itemIds[$idx])) {
+                $product = Product::find(intval($itemIds[$idx]));
+            }
+            if (!$product) {
+                $product = Product::where('item_name', $itemName)->first();
+            }
+            $costs[] = $product ? floatval($product->wholesale_price ?? 0) : 0;
+        }
+        return $costs;
     }
 }

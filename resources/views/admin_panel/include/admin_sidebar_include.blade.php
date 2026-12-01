@@ -258,6 +258,7 @@
                             @haspermission('purchase-report.view')<li><a href="{{ route('date-wise-purcahse-report') }}">Purchase Report</a></li>@endhaspermission
                             @haspermission('vendor.view')<li><a href="{{ route('vendor-wise-purcahse-report') }}">Vendor Purchase</a></li>@endhaspermission
                             @haspermission('sales-report.view')<li><a href="{{ route('Date-wise-Sales-Report') }}">Sales Report</a></li>@endhaspermission
+                            @haspermission('sales-report.view')<li class="{{ request()->routeIs('profit-loss-report') ? 'active' : '' }}"><a href="{{ route('profit-loss-report') }}">Profit &amp; Loss Report</a></li>@endhaspermission
                             @haspermission('product-sales-report.view')<li><a href="{{ route('Product-wise-Sales-Report') }}">Product Sales</a></li>@endhaspermission
                             <!-- @haspermission('contractor-report.view')<li><a href="{{ route('contractor-wise-report') }}">Contractor Report</a></li>@endhaspermission
                             @haspermission('staff-report.view')<li><a href="{{ route('staff-wise-report') }}">Staff Report</a></li>@endhaspermission -->
