@@ -12,6 +12,7 @@ use App\Models\Account;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class LocalSaleController extends Controller
 {
@@ -115,7 +116,7 @@ class LocalSaleController extends Controller
                 $remaining = 0;
             }
 
-            $sale = LocalSale::create([
+            $saleData = [
                 'admin_or_user_id' => $userId,
                 'estimate_id' => $request->estimate_id,
                 'sale_type' => $request->sale_type ?? 'estimate',
@@ -137,7 +138,6 @@ class LocalSaleController extends Controller
                 'qty' => json_encode($qtys),
                 'manual_sqft' => json_encode($manualSqfts),
                 'rate' => json_encode($rates), // Added rate also
-                'cost_price' => json_encode($this->snapshotItemCosts($items, $itemIds)),
                 'amount' => json_encode($amounts),
 
                 'grand_total' => $grossTotal,
@@ -150,7 +150,13 @@ class LocalSaleController extends Controller
                 'job_status' => ($request->sale_type === 'sale') ? 'completed' : 'pending',
                 'delivery_date' => ($request->sale_type === 'sale') ? null : $request->delivery_date,
                 'notify_days_before' => ($request->sale_type === 'sale') ? 0 : ($request->notify_days_before ?? 2),
-            ]);
+            ];
+
+            if ($this->hasCostPriceColumn()) {
+                $saleData['cost_price'] = json_encode($this->snapshotItemCosts($items, $itemIds));
+            }
+
+            $sale = LocalSale::create($saleData);
 
             // Automatically record stock-out entries & create accounting entries if it's a direct Sale
             if ($request->sale_type === 'sale') {
@@ -902,18 +908,7 @@ class LocalSaleController extends Controller
             }
 
             // 3. Update the LocalSale model
-            $existingCosts = ($oldType === 'sale' && !empty($sale->cost_price))
-                ? (json_decode($sale->cost_price, true) ?? [])
-                : [];
-            $existingItems = json_decode($sale->item, true) ?? [];
-            $newCosts = $this->snapshotItemCosts($finalItems);
-            foreach ($finalItems as $idx => $itName) {
-                if (isset($existingItems[$idx]) && $existingItems[$idx] === $itName && isset($existingCosts[$idx])) {
-                    $newCosts[$idx] = $existingCosts[$idx];
-                }
-            }
-
-            $sale->update([
+            $updateData = [
                 'party_type' => $request->party_type,
                 'customer_id' => $request->customer_id,
                 'vendor_id' => $request->vendor_id,
@@ -923,7 +918,6 @@ class LocalSaleController extends Controller
                 'unit' => json_encode($finalUnits),
                 'qty' => json_encode($finalQtys),
                 'rate' => json_encode($finalRates),
-                'cost_price' => json_encode($newCosts),
                 'amount' => json_encode($finalAmounts),
                 'grand_total' => array_sum($finalAmounts),
                 'discount_value' => $request->gross_discount ?? 0,
@@ -937,7 +931,23 @@ class LocalSaleController extends Controller
                 'notify_days_before' => ($newType === 'sale') ? 0 : ($request->notify_days_before ?? $sale->notify_days_before ?? 2),
                 'account_id' => $request->account_id,
                 'split_payments' => $this->parseSplitPayments($request),
-            ]);
+            ];
+
+            if ($this->hasCostPriceColumn()) {
+                $existingCosts = ($oldType === 'sale' && !empty($sale->cost_price))
+                    ? (json_decode($sale->cost_price, true) ?? [])
+                    : [];
+                $existingItems = json_decode($sale->item, true) ?? [];
+                $newCosts = $this->snapshotItemCosts($finalItems);
+                foreach ($finalItems as $idx => $itName) {
+                    if (isset($existingItems[$idx]) && $existingItems[$idx] === $itName && isset($existingCosts[$idx])) {
+                        $newCosts[$idx] = $existingCosts[$idx];
+                    }
+                }
+                $updateData['cost_price'] = json_encode($newCosts);
+            }
+
+            $sale->update($updateData);
 
             DB::commit();
 
@@ -1179,13 +1189,16 @@ class LocalSaleController extends Controller
                 }
 
                 $saleItems = json_decode($sale->item, true) ?? [];
-                $sale->update([
+                $convertData = [
                     'sale_type' => 'sale',
                     'job_status' => 'completed',
                     'delivery_date' => null,
                     'notify_days_before' => 0,
-                    'cost_price' => !empty($sale->cost_price) ? $sale->cost_price : json_encode($this->snapshotItemCosts($saleItems)),
-                ]);
+                ];
+                if ($this->hasCostPriceColumn()) {
+                    $convertData['cost_price'] = !empty($sale->cost_price) ? $sale->cost_price : json_encode($this->snapshotItemCosts($saleItems));
+                }
+                $sale->update($convertData);
             }
 
             DB::commit();
@@ -1413,13 +1426,16 @@ class LocalSaleController extends Controller
                 }
 
                 $saleItems = json_decode($sale->item, true) ?? [];
-                $sale->update([
+                $convertData = [
                     'sale_type' => 'sale',
                     'job_status' => 'completed',
                     'delivery_date' => null,
                     'notify_days_before' => 0,
-                    'cost_price' => !empty($sale->cost_price) ? $sale->cost_price : json_encode($this->snapshotItemCosts($saleItems)),
-                ]);
+                ];
+                if ($this->hasCostPriceColumn()) {
+                    $convertData['cost_price'] = !empty($sale->cost_price) ? $sale->cost_price : json_encode($this->snapshotItemCosts($saleItems));
+                }
+                $sale->update($convertData);
             }
 
             DB::commit();
@@ -1485,6 +1501,15 @@ class LocalSaleController extends Controller
         }
 
         return $result;
+    }
+
+    protected function hasCostPriceColumn(): bool
+    {
+        static $exists = null;
+        if ($exists === null) {
+            $exists = Schema::hasColumn('local_sales', 'cost_price');
+        }
+        return $exists;
     }
 
     /**

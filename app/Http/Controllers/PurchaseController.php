@@ -159,9 +159,7 @@ class PurchaseController extends Controller
             foreach ($rows as $row) {
                 $product = Product::where('item_name', $row['item_name'])->first();
                 if ($product) {
-                    $product->wholesale_price = $row['rate'];
-                    $product->initial_stock = ($product->initial_stock ?? 0) + $row['pcs'];
-                    $product->save();
+                    $this->applyPurchaseToProduct($product, (int) $row['pcs'], (float) $row['rate']);
                 }
             }
 
@@ -383,6 +381,7 @@ class PurchaseController extends Controller
             // ================= GET OLD ITEMS FOR STOCK ADJUSTMENT =================
             $oldItems = is_array($purchase->item) ? $purchase->item : (json_decode($purchase->item, true) ?? []);
             $oldPcs = is_array($purchase->pcs) ? $purchase->pcs : (json_decode($purchase->pcs, true) ?? []);
+            $oldRates = is_array($purchase->rate) ? $purchase->rate : (json_decode($purchase->rate, true) ?? []);
 
             // ================= ITEMS (FILTER EMPTY ROWS) =================
             $item_names = $request->item_name ?? [];
@@ -530,11 +529,11 @@ class PurchaseController extends Controller
             // First, reverse old stock
             foreach ($oldItems as $i => $oldItemName) {
                 $oldQty = (int) ($oldPcs[$i] ?? 0);
+                $oldRate = (float) ($oldRates[$i] ?? 0);
                 if ($oldItemName && $oldQty > 0) {
                     $product = Product::where('item_name', $oldItemName)->first();
                     if ($product) {
-                        $product->initial_stock = max(0, ($product->initial_stock ?? 0) - $oldQty);
-                        $product->save();
+                        $this->reversePurchaseFromProduct($product, $oldQty, $oldRate);
                     }
                 }
             }
@@ -543,9 +542,7 @@ class PurchaseController extends Controller
             foreach ($rows as $row) {
                 $product = Product::where('item_name', $row['item_name'])->first();
                 if ($product) {
-                    $product->wholesale_price = $row['rate'];
-                    $product->initial_stock = ($product->initial_stock ?? 0) + $row['pcs'];
-                    $product->save();
+                    $this->applyPurchaseToProduct($product, (int) $row['pcs'], (float) $row['rate']);
                 }
             }
 
@@ -586,14 +583,15 @@ class PurchaseController extends Controller
             // ================= REVERSE STOCK =================
             $oldItems = is_array($purchase->item) ? $purchase->item : (json_decode($purchase->item, true) ?? []);
             $oldPcs = is_array($purchase->pcs) ? $purchase->pcs : (json_decode($purchase->pcs, true) ?? []);
+            $oldRates = is_array($purchase->rate) ? $purchase->rate : (json_decode($purchase->rate, true) ?? []);
 
             foreach ($oldItems as $i => $itemName) {
                 $qty = (int) ($oldPcs[$i] ?? 0);
+                $oldRate = (float) ($oldRates[$i] ?? 0);
                 if ($itemName && $qty > 0) {
                     $product = Product::where('item_name', $itemName)->first();
                     if ($product) {
-                        $product->initial_stock = max(0, ($product->initial_stock ?? 0) - $qty);
-                        $product->save();
+                        $this->reversePurchaseFromProduct($product, $qty, $oldRate);
                     }
                 }
             }
@@ -633,5 +631,21 @@ class PurchaseController extends Controller
             ]);
             return back()->withErrors(['error' => 'Failed to delete purchase. Please try again.'])->withInput();
         }
+    }
+
+    /**
+     * Add purchased quantity to product stock and update wholesale_price using weighted average.
+     */
+    private function applyPurchaseToProduct(Product $product, int $qty, float $rate): void
+    {
+        $product->applyStockWithWeightedAverage($qty, $rate);
+    }
+
+    /**
+     * Reverse a previously applied purchase quantity and rate contribution from product stock.
+     */
+    private function reversePurchaseFromProduct(Product $product, int $qty, float $rate): void
+    {
+        $product->reverseStockFromWeightedAverage($qty, $rate);
     }
 }

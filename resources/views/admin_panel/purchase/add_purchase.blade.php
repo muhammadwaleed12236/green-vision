@@ -887,7 +887,7 @@
             }
 
             // Rate
-            row.find('.rate').val(parseInt(it.wholesale_price) || 0);
+            row.find('.rate').val(parseFloat(it.wholesale_price) || 0);
 
             $acList.addClass('d-none');
 

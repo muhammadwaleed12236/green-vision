@@ -43,9 +43,41 @@ class ProductController extends Controller
             'stock'           => 'required|integer|min:0',
         ]);
 
+        $itemName = trim($request->item_name);
+
+        // Check if an active product with same name already exists for this user — restock & average price
+        $existing = Product::where('admin_or_user_id', Auth::id())
+                           ->whereRaw('LOWER(TRIM(item_name)) = ?', [mb_strtolower($itemName)])
+                           ->whereNull('deleted_at')
+                           ->first();
+
+        if ($existing) {
+            if ($request->filled('unit')) {
+                $existing->unit = $request->unit;
+            }
+            if ($request->filled('retail_price')) {
+                $existing->retail_price = $request->retail_price;
+            }
+            if ($request->hasFile('image')) {
+                $existing->image = $this->storeProductImage($request->file('image'));
+            }
+            $existing->applyStockWithWeightedAverage((int) $request->stock, (float) $request->wholesale_price);
+
+            $message = 'Product restocked and average price updated successfully';
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => $message,
+                ]);
+            }
+
+            return back()->with('success', $message);
+        }
+
         $data = [
             'admin_or_user_id' => Auth::id(),
-            'item_name'        => $request->item_name,
+            'item_name'        => $itemName,
             'unit'             => $request->unit,
             'wholesale_price'  => $request->wholesale_price,
             'retail_price'     => $request->retail_price,
@@ -59,7 +91,7 @@ class ProductController extends Controller
         // Check if a soft-deleted product with same name exists for this user — restore it
         $trashed = Product::withTrashed()
                           ->where('admin_or_user_id', Auth::id())
-                          ->where('item_name', $request->item_name)
+                          ->whereRaw('LOWER(TRIM(item_name)) = ?', [mb_strtolower($itemName)])
                           ->whereNotNull('deleted_at')
                           ->first();
 
