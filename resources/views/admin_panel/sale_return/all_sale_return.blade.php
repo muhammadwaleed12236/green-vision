@@ -102,6 +102,11 @@
                                                 <td rowspan="{{ $itemCount }}">
                                                     @if($saleReturn->sale_type == 'distributor')
                                                         {{ $saleReturn->distributor->Customer ?? 'N/A' }}
+                                                    @elseif($saleReturn->party_type == 'walkin')
+                                                        <span class="badge bg-warning text-dark">Walk-in</span>
+                                                        {{ $saleReturn->localSale->party_name ?? 'Walk-in' }}
+                                                    @elseif($saleReturn->localSale)
+                                                        {{ $saleReturn->localSale->party_name }}
                                                     @elseif($saleReturn->sale_type == 'customer')
                                                         {{ $saleReturn->customer->customer_name ?? 'N/A' }}
                                                     @else
@@ -119,7 +124,11 @@
                                             <td>{{ $totals[$i] ?? '' }}</td>
                                             @if($i == 0)
                                                 <td rowspan="{{ $itemCount }}" class="text-danger">
-                                                    {{ $saleReturn->total_return_amount }}</td>
+                                                    {{ $saleReturn->total_return_amount }}
+                                                    @if($saleReturn->journalVoucher)
+                                                        <br><small class="badge bg-info text-dark">Refund: {{ $saleReturn->journalVoucher->voucher_no }}</small>
+                                                    @endif
+                                                </td>
                                             @endif
                                         </tr>
                                     @endfor

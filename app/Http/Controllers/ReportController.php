@@ -433,8 +433,17 @@ class ReportController extends Controller
             ->where('voucher_date', '<', $startDate)
             ->sum('credit_amount');
 
-        // Correct Opening Balance = Base + Sales - Advances - Recoveries - Returns - Journal Receipts
-        $openingBalance = $openingBalance + $previousSales - ($previousAdvances + $previousRecoveries + $previousReturns + $previousJournalReceipts);
+        // 6. Journal Payments before Start Date (Cash refunds paid to customer)
+        $previousJournalPayments = DB::table('journal_vouchers')
+            ->where('party_type', 'customer')
+            ->where('party_id', $CustomerId)
+            ->where('voucher_type', 'payment')
+            ->whereNull('deleted_at')
+            ->where('voucher_date', '<', $startDate)
+            ->sum('debit_amount');
+
+        // Correct Opening Balance = Base + Sales + Journal Payments - Advances - Recoveries - Returns - Journal Receipts
+        $openingBalance = $openingBalance + $previousSales + $previousJournalPayments - ($previousAdvances + $previousRecoveries + $previousReturns + $previousJournalReceipts);
 
             /* ---- Period details (for listing) ---- */
             $recoveries = DB::table('customer_recoveries as cr')
@@ -471,14 +480,24 @@ class ReportController extends Controller
             ->select('id', 'credit_amount', 'narration as remarks', 'voucher_date')
             ->get();
 
+        $journalPayments = DB::table('journal_vouchers')
+            ->where('party_type', 'customer')
+            ->where('party_id', $CustomerId)
+            ->where('voucher_type', 'payment')
+            ->whereNull('deleted_at')
+            ->whereBetween('voucher_date', [$startDate, $endDate])
+            ->select('id', 'debit_amount', 'narration as remarks', 'voucher_date')
+            ->get();
+
         // ---- Closing Balance Calculation ----
         $currentSales = $localSales->sum('net_amount');
         $currentAdvances = $localSales->sum('advance_amount');
         $currentRecoveries = $recoveries->sum('amount_paid');
         $currentReturns = $saleReturns->sum('return_amount');
         $currentJournalReceipts = $journalReceipts->sum('credit_amount');
+        $currentJournalPayments = $journalPayments->sum('debit_amount');
 
-        $closingBalance = $openingBalance + $currentSales - ($currentAdvances + $currentRecoveries + $currentReturns + $currentJournalReceipts);
+        $closingBalance = $openingBalance + $currentSales + $currentJournalPayments - ($currentAdvances + $currentRecoveries + $currentReturns + $currentJournalReceipts);
             
             return response()->json([
                 'opening_balance' => round($openingBalance, 2),
@@ -488,6 +507,7 @@ class ReportController extends Controller
             'ledger_closing_balance' => round($carryFwd, 2),
             'recoveries' => $recoveries,
             'receipts' => $journalReceipts,
+            'payments' => $journalPayments,
             'local_sales' => $localSales,
             'sale_returns' => $saleReturns,
             'startDate' => $startDate,

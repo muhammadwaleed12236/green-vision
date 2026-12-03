@@ -48,8 +48,10 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label for="party_id" class="form-label">Party ID</label>
-                                <input type="text" class="form-control" id="party_id" name="party_id" readonly>
+                                <label for="party_display" class="form-label">Party / Customer</label>
+                                <input type="text" class="form-control" id="party_display" readonly placeholder="Auto-filled when invoice is selected">
+                                <input type="hidden" id="party_id" name="party_id">
+                                <input type="hidden" id="party_type_detected" value="">
                             </div>
 
                             <div class="col-md-6 d-flex align-items-end justify-content-end">
@@ -67,7 +69,7 @@
                         <!-- Static Table for Displaying Sale Data -->
                         <div id="sale-details-section" class="mt-4">
                             <div class="table-responsive">
-                                <table class="table table-bordered">
+                                <table class="table table-bordered align-middle mb-0" id="sale-return-table">
                                     <thead id="return-table-thead">
                                         <tr class="text-center">
                                             <th>Product Name</th>
@@ -83,35 +85,65 @@
                                     <tbody id="return-table-body" class="text-center align-middle">
                                         {{-- Rows will be generated dynamically via JS --}}
                                     </tbody>
-
-                                    <tfoot class="text-end fw-bold">
-                                        <tr>
-                                            <td colspan="5">Gross Amount:</td>
-                                            <td id="grossAmount">0.00</td>
-                                        </tr>
-                                        <tr>
-                                            <td colspan="5">Discount Amount:</td>
-                                            <td id="discountAmount">0.00</td>
-                                        </tr>
-                                        <tr>
-                                            <td colspan="5">Scheme Amount:</td>
-                                            <td id="schemeAmount">0.00</td>
-                                        </tr>
-                                        <tr>
-                                            <td colspan="5">Net Amount:</td>
-                                            <td id="netAmount">0.00</td>
-                                        </tr>
-                                        <tr>
-                                            <td colspan="5">Total Return Amount:</td>
-                                            <td id="totalReturnAmount">0.00</td>
-                                        </tr>
-                                    </tfoot>
                                 </table>
+                            </div>
 
-                                <div class="d-flex justify-content-end mt-3">
-                                    <button type="submit" class="btn btn-primary" id="submitReturn">Submit
-                                        Return</button>
+                            <div class="row g-3 mt-3 align-items-start">
+                                <div id="walkin-refund-section" class="col-lg-6 col-md-12" style="display: none;">
+                                    <div class="p-3 border rounded bg-light">
+                                        <h6 class="mb-1 text-primary" id="refund-section-title">Cash Refund (Journal Voucher)</h6>
+                                        <small class="text-muted d-block mb-2" id="refund-section-subtitle">Creates a Payment Journal Voucher from the selected account.</small>
+                                        <div class="row g-2">
+                                            <div class="col-sm-6">
+                                                <label for="refund_account_id" class="form-label form-label-sm mb-1">Refund Account</label>
+                                                <select class="form-select form-select-sm" id="refund_account_id" name="refund_account_id">
+                                                    <option value="">-- Select Account --</option>
+                                                    @foreach($accounts as $account)
+                                                        <option value="{{ $account->id }}" {{ stripos($account->name, 'cash') !== false ? 'data-default-cash="1"' : '' }}>
+                                                            {{ $account->name }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="refund_amount" class="form-label form-label-sm mb-1">Cash Refund Amount</label>
+                                                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="refund_amount" name="refund_amount" value="0.00">
+                                                <small class="text-muted" id="refund-amount-hint" style="font-size: 0.75rem;">Set 0 if no cash refund</small>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
+
+                                <div class="col-lg-5 col-md-12 ms-auto">
+                                    <table class="table table-bordered table-sm mb-0 sale-summary-table">
+                                        <tbody class="fw-bold">
+                                            <tr>
+                                                <td class="text-end">Gross Amount:</td>
+                                                <td class="text-end" id="grossAmount" style="width: 130px;">0.00</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="text-end">Discount Amount:</td>
+                                                <td class="text-end" id="discountAmount">0.00</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="text-end">Scheme Amount:</td>
+                                                <td class="text-end" id="schemeAmount">0.00</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="text-end">Net Amount:</td>
+                                                <td class="text-end" id="netAmount">0.00</td>
+                                            </tr>
+                                            <tr class="total-return-row">
+                                                <td class="text-end">Total Return Amount:</td>
+                                                <td class="text-end" id="totalReturnAmount">0.00</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-end mt-3">
+                                <button type="submit" class="btn btn-primary" id="submitReturn">Submit Return</button>
                             </div>
                         </div>
                     </form>
@@ -137,14 +169,20 @@
         font-weight: bold;
     }
 
-    tfoot td {
+    .sale-summary-table td {
         background-color: #f9f9f9;
+        color: #212529;
+        padding: 0.45rem 0.75rem;
     }
 
-    .table tfoot tr:last-child td {
+    .sale-summary-table tr.total-return-row td {
         background-color: #ffe5e5;
         color: #b30000;
         font-size: 1rem;
+    }
+
+    #walkin-refund-section > div {
+        border-color: #dee2e6 !important;
     }
 </style>
 
@@ -158,6 +196,66 @@
 
 <script>
     $(document).ready(function () {
+        let refundManuallyEdited = false;
+
+        function escapeAttr(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function setPartyInfo(partyId, partyType, partyName) {
+            $('#party_id').val(partyId || '');
+            $('#party_type_detected').val(partyType || '');
+
+            if (partyType === 'walkin') {
+                $('#party_display').val('Walk-in' + (partyName ? ' (' + partyName + ')' : ''));
+                $('#refund-section-title').text('Walk-in Cash Refund (Journal Voucher)');
+                $('#refund-section-subtitle').text('Creates a Payment Journal Voucher from the selected account.');
+                $('#refund-amount-hint').text('Set 0 if no cash refund');
+                $('#walkin-refund-section').show();
+                if (!$('#refund_account_id').val()) {
+                    let cashOpt = $('#refund_account_id option[data-default-cash="1"]').first();
+                    if (cashOpt.length) {
+                        $('#refund_account_id').val(cashOpt.val());
+                    }
+                }
+            } else if (partyType === 'customer' && partyId) {
+                let label = partyName ? (partyName + ' (ID: ' + partyId + ')') : ('ID: ' + partyId);
+                $('#party_display').val(label);
+                $('#refund-section-title').text('Customer Cash Refund (Optional - Journal Voucher)');
+                $('#refund-section-subtitle').text('Leave 0 to adjust Customer Ledger only, or enter amount to pay Cash/Bank refund.');
+                $('#refund-amount-hint').text('0 = adjust ledger only');
+                $('#walkin-refund-section').show();
+                $('#refund_amount').val('0.00');
+            } else if (partyId) {
+                let label = partyName ? (partyName + ' (ID: ' + partyId + ')') : ('ID: ' + partyId);
+                $('#party_display').val(label);
+                $('#walkin-refund-section').hide();
+                $('#refund_amount').val('0.00');
+                $('#refund_account_id').val('');
+            } else {
+                $('#party_display').val('');
+                $('#walkin-refund-section').hide();
+                $('#refund_amount').val('0.00');
+                $('#refund_account_id').val('');
+            }
+        }
+
+        function updateTotalReturnAmount() {
+            let totalReturnAmount = 0;
+            $('.return-amount').each(function () {
+                totalReturnAmount += parseFloat($(this).val()) || 0;
+            });
+            $('#totalReturnAmount').text(totalReturnAmount.toFixed(2));
+
+            if ($('#party_type_detected').val() === 'walkin' && !refundManuallyEdited) {
+                $('#refund_amount').val(totalReturnAmount.toFixed(2));
+            }
+        }
+
         // Load invoices for the initial sale_type (if set)
         function loadInvoices() {
             let saleType = $('#sale_type').val() || 'customer';
@@ -173,8 +271,7 @@
                     let options = '<option value="">-- Select Invoice Number --</option>';
                     if (Array.isArray(data) && data.length) {
                         $.each(data, function (i, inv) {
-                            // store party_id & first_item in data attributes
-                            options += `<option value="${inv.invoice_number}" data-party-id="${inv.party_id ?? ''}" data-first-item="${inv.first_item ?? ''}">${inv.label}</option>`;
+                            options += `<option value="${escapeAttr(inv.invoice_number)}" data-party-id="${escapeAttr(inv.party_id)}" data-party-type="${escapeAttr(inv.party_type)}" data-party-name="${escapeAttr(inv.party_name)}" data-first-item="${escapeAttr(inv.first_item)}">${escapeAttr(inv.label)}</option>`;
                         });
                     } else {
                         options = '<option value="">No invoices found</option>';
@@ -194,10 +291,19 @@
         $('#sale_type, #invoice_date').on('change', loadInvoices);
         $('#refreshInvoices').on('click', loadInvoices);
 
-        // When invoice selected, auto-fill party id if present
+        // When invoice selected, auto-fill party info if present
         $('#invoice_number').on('change', function () {
             let sel = $(this).find('option:selected');
-            $('#party_id').val(sel.attr('data-party-id') || '');
+            refundManuallyEdited = false;
+            setPartyInfo(
+                sel.attr('data-party-id') || '',
+                sel.attr('data-party-type') || '',
+                sel.attr('data-party-name') || ''
+            );
+        });
+
+        $('#refund_amount').on('input', function () {
+            refundManuallyEdited = true;
         });
 
         // Search and show sale details
@@ -302,19 +408,14 @@
                     $('#return-table-thead').html(theadHTML);
                     $('#return-table-body').html(tableHTML);
 
-                    let colSpanVal = saleType === 'customer' ? 5 : 8;
-                    $('#grossAmount').closest('tr').find('td:first').attr('colspan', colSpanVal);
-                    $('#discountAmount').closest('tr').find('td:first').attr('colspan', colSpanVal);
-                    $('#schemeAmount').closest('tr').find('td:first').attr('colspan', colSpanVal);
-                    $('#netAmount').closest('tr').find('td:first').attr('colspan', colSpanVal);
-                    $('#totalReturnAmount').closest('tr').find('td:first').attr('colspan', colSpanVal);
-
                     $('#grossAmount').text(grossAmount.toFixed(2));
                     $('#discountAmount').text(parseFloat(response.summary.discount_value || 0).toFixed(2));
                     $('#schemeAmount').text(parseFloat(response.summary.scheme_value || 0).toFixed(2));
                     $('#netAmount').text(parseFloat(response.summary.net_amount || 0).toFixed(2));
                     $('#totalReturnAmount').text('0.00');
-                    $('#party_id').val(response.party_id || '');
+                    refundManuallyEdited = false;
+                    $('#refund_amount').val('0.00');
+                    setPartyInfo(response.party_id || '', response.party_type || '', response.party_name || '');
                 },
                 error: function () {
                     alert('Sale details not found.');
@@ -341,21 +442,12 @@
             }
             $row.find('.return-amount').val(returnAmount.toFixed(2));
 
-            // update total
-            let totalReturnAmount = 0;
-            $('.return-amount').each(function () {
-                totalReturnAmount += parseFloat($(this).val()) || 0;
-            });
-            $('#totalReturnAmount').text(totalReturnAmount.toFixed(2));
+            updateTotalReturnAmount();
         });
 
         // Recalculate total when user manually edits return amount
         $(document).on('input', '.return-amount', function () {
-            let totalReturnAmount = 0;
-            $('.return-amount').each(function () {
-                totalReturnAmount += parseFloat($(this).val()) || 0;
-            });
-            $('#totalReturnAmount').text(totalReturnAmount.toFixed(2));
+            updateTotalReturnAmount();
         });
 
         // Submit return (AJAX)
@@ -364,7 +456,12 @@
 
             let saleType = $('#sale_type').val();
             let invoiceNumber = $('#invoice_number').val();
-            let partyId = $('#party_id').val();
+            let partyId = $('#party_id').val() || null;
+            let partyType = $('#party_type_detected').val();
+            let totalReturnAmount = parseFloat($('#totalReturnAmount').text()) || 0;
+            let supportsRefund = (partyType === 'walkin' || partyType === 'customer');
+            let refundAmount = supportsRefund ? (parseFloat($('#refund_amount').val()) || 0) : 0;
+            let refundAccountId = supportsRefund ? ($('#refund_account_id').val() || null) : null;
 
             let returnItems = [];
             $('#return-table-body tr').each(function () {
@@ -405,12 +502,24 @@
                 return;
             }
 
+            if (refundAmount > totalReturnAmount + 0.01) {
+                Swal.fire({ icon: 'warning', title: 'Invalid Refund Amount', text: 'Cash refund amount cannot exceed Total Return Amount.' });
+                return;
+            }
+
+            if (refundAmount > 0 && !refundAccountId) {
+                Swal.fire({ icon: 'warning', title: 'Refund Account Required', text: 'Please select a Refund Account for the cash refund.' });
+                return;
+            }
+
             // Compose payload
             let payload = {
                 sale_type: saleType,
                 invoice_number: invoiceNumber,
                 party_id: partyId,
                 invoice_date: $('#invoice_date').val() || null,
+                refund_amount: refundAmount,
+                refund_account_id: refundAccountId,
                 return_items: returnItems,
                 _token: '{{ csrf_token() }}'
             };
@@ -425,6 +534,8 @@
                         Swal.fire({ icon: 'success', title: 'Saved', text: res.message || 'Sale return recorded.' }).then(() => {
                             // reset form and reload invoices
                             $('#sale-return-form')[0].reset();
+                            refundManuallyEdited = false;
+                            setPartyInfo('', '', '');
                             $('#return-table-body').html('');
                             $('#grossAmount, #discountAmount, #schemeAmount, #netAmount, #totalReturnAmount').text('0.00');
                             loadInvoices();

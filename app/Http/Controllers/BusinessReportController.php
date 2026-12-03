@@ -3,13 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\LocalSale;
-use App\Models\JobOrder;
+use App\Models\SaleReturn;
 use App\Models\Customer;
 use App\Models\Vendor;
 use App\Models\Contractor;
 use App\Models\Salesman;
 use App\Models\AddExpense;
-use App\Models\Expense;
 use App\Models\JournalVoucher;
 use App\Models\CustomerLedger;
 use App\Models\VendorLedger;
@@ -30,150 +29,40 @@ class BusinessReportController extends Controller
         $fromDate = $request->from_date ?? now()->startOfMonth()->format('Y-m-d');
         $toDate = $request->to_date ?? now()->format('Y-m-d');
 
-        // ==================== TOP SUMMARY BOXES ====================
+        if (Carbon::parse($fromDate)->gt(Carbon::parse($toDate))) {
+            [$fromDate, $toDate] = [$toDate, $fromDate];
+        }
 
-        // 1. Total Jobs (from local_sales - invoices)
-        $totalJobs = LocalSale::where('admin_or_user_id', $userId)
-            ->whereDate('sale_date', '>=', $fromDate)
-            ->whereDate('sale_date', '<=', $toDate)
-            ->count();
+        // ==================== DAILY AGGREGATES (SINGLE SOURCE OF TRUTH) ====================
 
-        $totalJobsAmount = LocalSale::where('admin_or_user_id', $userId)
-            ->whereDate('sale_date', '>=', $fromDate)
-            ->whereDate('sale_date', '<=', $toDate)
-            ->sum('net_amount'); // FIXED: Use net_amount (after discount) instead of grand_total
+        $salesByDate = $this->getDailySales($userId, $fromDate, $toDate);
+        $returnsByDate = $this->getDailyReturns($userId, $fromDate, $toDate);
+        $expensesByDate = $this->getDailyExpenses($userId, $fromDate, $toDate);
+        $vouchersByDate = $this->getDailyVouchers($userId, $fromDate, $toDate);
 
-        // Amount received (advance/payment) on jobs created in this period
-        $totalJobsReceived = LocalSale::where('admin_or_user_id', $userId)
-            ->whereDate('sale_date', '>=', $fromDate)
-            ->whereDate('sale_date', '<=', $toDate)
-            ->sum('advance_amount');
+        // ==================== SUMMARY & DATE-WISE BREAKDOWN ====================
 
-        // Remaining pending on jobs created in this period
-        $totalJobsPending = LocalSale::where('admin_or_user_id', $userId)
-            ->whereDate('sale_date', '>=', $fromDate)
-            ->whereDate('sale_date', '<=', $toDate)
-            ->sum('remaining_amount');
-
-        // 2. Job Assignment Expenses (FIXED: Only from AddExpense table to avoid double counting)
-        $jobAssignmentExpense = AddExpense::where('add_expenses.admin_or_user_id', $userId)
-            ->join('expenses', 'add_expenses.expense_id', '=', 'expenses.id')
-            ->whereIn('expenses.expense_name', ['Job Assignment - Contractor', 'Job Assignment - Vendor'])
-            ->whereDate('add_expenses.expense_date', '>=', $fromDate)
-            ->whereDate('add_expenses.expense_date', '<=', $toDate)
-            ->sum('add_expenses.amount');
-
-        // 3. Other Expenses (Tea, Coffee, General expenses) - Exclude job assignment expenses
-        $otherExpenses = AddExpense::where('add_expenses.admin_or_user_id', $userId)
-            ->join('expenses', 'add_expenses.expense_id', '=', 'expenses.id')
-            ->whereNotIn('expenses.expense_name', ['Job Assignment - Contractor', 'Job Assignment - Vendor'])
-            ->whereDate('add_expenses.expense_date', '>=', $fromDate)
-            ->whereDate('add_expenses.expense_date', '<=', $toDate)
-            ->sum('add_expenses.amount');
-
-        // Note: Journal vouchers for expenses automatically create an AddExpense record.
-        // Therefore, we don't need to add expense vouchers manually here, otherwise it doubles.
-        $totalOtherExpenses = $otherExpenses;
-
-        // 4. Staff Payments
-        $staffPayments = JournalVoucher::where('admin_or_user_id', $userId)
-            ->where('voucher_type', 'payment')
-            ->where('party_type', 'staff')
-            ->whereDate('voucher_date', '>=', $fromDate)
-            ->whereDate('voucher_date', '<=', $toDate)
-            ->sum('debit_amount');
-
-        // 5. Total Payments Out (Includes vendor, contractor, staff, expense etc to match Journal Vouchers)
-        $totalPaymentsOutVouchers = JournalVoucher::where('admin_or_user_id', $userId)
-            ->where('voucher_type', 'payment')
-            ->whereDate('voucher_date', '>=', $fromDate)
-            ->whereDate('voucher_date', '<=', $toDate)
-            ->sum('debit_amount');
-
-        $totalPaymentsOut = $totalPaymentsOutVouchers;
-
-        // 6. Total Receipts In (All incoming cash/bank entries from Journal Vouchers)
-        $totalReceiptsIn = JournalVoucher::where('admin_or_user_id', $userId)
-            ->where('voucher_type', 'receipt')
-            ->whereDate('voucher_date', '>=', $fromDate)
-            ->whereDate('voucher_date', '<=', $toDate)
-            ->sum('credit_amount');
-
-        // 7. Vendor Payments (New)
-        $vendorPayments = JournalVoucher::where('admin_or_user_id', $userId)
-            ->where('voucher_type', 'payment')
-            ->where('party_type', 'vendor')
-            ->whereDate('voucher_date', '>=', $fromDate)
-            ->whereDate('voucher_date', '<=', $toDate)
-            ->sum('debit_amount');
-
-        // 8. Contractor Payments (New)
-        $contractorPayments = JournalVoucher::where('admin_or_user_id', $userId)
-            ->where('voucher_type', 'payment')
-            ->where('party_type', 'contractor')
-            ->whereDate('voucher_date', '>=', $fromDate)
-            ->whereDate('voucher_date', '<=', $toDate)
-            ->sum('debit_amount');
-
-        // 9. Net Profit = Job Amount - All Expenses (Job Assignment + Vendor Payments + Contractor Payments + Other Expenses + Staff Payments)
-        $netProfit = $totalJobsAmount - $jobAssignmentExpense - $vendorPayments - $contractorPayments - $totalOtherExpenses - $staffPayments;
-
-        // ==================== DUES & BALANCES ====================
-
-        // Customer Dues (Total Remaining) - FIXED: Get latest balance for each customer
-        $customerDues = CustomerLedger::where('admin_or_user_id', $userId)
-            ->whereIn('id', function($query) use ($userId) {
-                $query->select(DB::raw('MAX(id)'))
-                    ->from('customer_ledgers')
-                    ->where('admin_or_user_id', $userId)
-                    ->groupBy('customer_id');
-            })
-            ->sum('closing_balance');
-
-        // Backup: Sum remaining from local_sales - ONLY for customers, not vendors
-        $customerDuesFromSales = LocalSale::where('admin_or_user_id', $userId)
-            ->where('party_type', 'customer') // Only customer sales
-            ->whereNotNull('customer_id') // Must have customer_id
-            ->sum('remaining_amount');
-
-        // Vendor Dues (We owe them)
-        $vendorDues = VendorLedger::where('admin_or_user_id', $userId)
-            ->select('vendor_id', DB::raw('MAX(id) as max_id'))
-            ->groupBy('vendor_id')
-            ->get()
-            ->sum(function($item) use ($userId) {
-                $ledger = VendorLedger::find($item->max_id);
-                return $ledger ? $ledger->closing_balance : 0;
-            });
-
-        // Contractor Dues
-        $contractorDues = ContractorLedger::where('admin_or_user_id', $userId)
-            ->select('contractor_id', DB::raw('MAX(id) as max_id'))
-            ->groupBy('contractor_id')
-            ->get()
-            ->sum(function($item) use ($userId) {
-                $ledger = ContractorLedger::find($item->max_id);
-                return $ledger ? $ledger->closing_balance : 0;
-            });
-
-        // Staff Advances (Pending recovery)
-        $staffAdvances = StaffAdvance::where('admin_or_user_id', $userId)
-            ->where('status', '!=', 'recovered')
-            ->sum('remaining_amount');
-
-        // Total Customers
-        $totalCustomers = Customer::where('admin_or_user_id', $userId)->count();
-
-        // Total Vendors
-        $totalVendors = Vendor::where('admin_or_user_id', $userId)->count();
-
-        // Total Staff
-        $totalStaff = Salesman::where('admin_or_user_id', $userId)->where('status', 1)->count();
-
-        // Total Contractors
-        $totalContractors = Contractor::where('admin_or_user_id', $userId)->count();
-
-        // ==================== DATE-WISE BREAKDOWN ====================
+        $summaryStats = [
+            'total_jobs' => 0,
+            'total_jobs_amount' => 0.0,
+            'total_sale_returns' => 0.0,
+            'net_jobs_amount' => 0.0,
+            'total_jobs_received' => 0.0,
+            'total_jobs_pending' => 0.0,
+            'job_assignment_expense' => 0.0,
+            'other_expenses' => 0.0,
+            'staff_payments' => 0.0,
+            'vendor_payments' => 0.0,
+            'vendor_purchase_payments' => 0.0,
+            'contractor_payments' => 0.0,
+            'sale_return_refunds' => 0.0,
+            'other_misc_payments' => 0.0,
+            'total_payments_out' => 0.0,
+            'total_receipts_in' => 0.0,
+            'net_cash_flow' => 0.0,
+            'total_expenses_deducted' => 0.0,
+            'net_profit' => 0.0,
+        ];
 
         $dateWiseData = [];
         $currentDate = Carbon::parse($fromDate);
@@ -182,76 +71,79 @@ class BusinessReportController extends Controller
         while ($currentDate <= $endDate) {
             $date = $currentDate->format('Y-m-d');
 
-            // Jobs for this date
-            $dayJobs = LocalSale::where('admin_or_user_id', $userId)
-                ->whereDate('sale_date', $date)
-                ->count();
+            $saleRow = $salesByDate->get($date);
+            $returnRow = $returnsByDate->get($date);
+            $expenseRow = $expensesByDate->get($date);
+            $voucherRow = $vouchersByDate->get($date);
 
-            $dayJobsAmount = LocalSale::where('admin_or_user_id', $userId)
-                ->whereDate('sale_date', $date)
-                ->sum('net_amount'); // FIXED: Use net_amount (after discount)
+            $dayJobs = (int) ($saleRow->jobs_count ?? 0);
+            $dayJobsAmount = (float) ($saleRow->jobs_amount ?? 0);
+            $dayJobsReceived = (float) ($saleRow->jobs_received ?? 0);
+            $dayJobsPending = (float) ($saleRow->jobs_pending ?? 0);
+            $daySaleReturns = (float) ($returnRow->sale_returns ?? 0);
+            $dayNetJobsAmount = $dayJobsAmount - $daySaleReturns;
 
-            // Job Assignment (Vendor/Contractor) for this date - FIXED: Only from AddExpense
-            $dayJobExpense = AddExpense::where('add_expenses.admin_or_user_id', $userId)
-                ->join('expenses', 'add_expenses.expense_id', '=', 'expenses.id')
-                ->whereIn('expenses.expense_name', ['Job Assignment - Contractor', 'Job Assignment - Vendor'])
-                ->whereDate('add_expenses.expense_date', $date)
-                ->sum('add_expenses.amount');
+            $dayJobExpense = (float) ($expenseRow->job_expense ?? 0);
+            $dayOtherExpense = (float) ($expenseRow->other_expense ?? 0);
 
-            // Other Expenses for this date (excluding job assignment expenses)
-            $dayOtherExpense = AddExpense::where('add_expenses.admin_or_user_id', $userId)
-                ->join('expenses', 'add_expenses.expense_id', '=', 'expenses.id')
-                ->whereNotIn('expenses.expense_name', ['Job Assignment - Contractor', 'Job Assignment - Vendor'])
-                ->whereDate('add_expenses.expense_date', $date)
-                ->sum('add_expenses.amount');
+            $dayStaffPayment = (float) ($voucherRow->staff_payments ?? 0);
+            $dayCustomerReceipt = (float) ($voucherRow->receipts_in ?? 0);
+            $dayVendorPayment = (float) ($voucherRow->vendor_payments ?? 0);
+            $dayVendorPurchasePayment = (float) ($voucherRow->vendor_purchase_payments ?? 0);
+            $dayContractorPayment = (float) ($voucherRow->contractor_payments ?? 0);
+            $daySaleReturnRefund = (float) ($voucherRow->sale_return_refunds ?? 0);
+            $dayOtherMiscPayment = (float) ($voucherRow->other_misc_payments ?? 0);
+            $dayPaymentsOut = (float) ($voucherRow->payments_out ?? 0);
 
-            // Journal Voucher AddExpense record creates automatic duplicates if we add this manually, so leaving it.
-            $dayExpenseVoucher = 0;
+            // Net Profit avoids double-counting:
+            // - Sale returns already deduct full returned revenue (both cash refunds and ledger credits),
+            //   so sale_return payment vouchers are NOT subtracted a second time.
+            // - Job Exp (Accrued) already records full contractor & vendor job assignment costs,
+            //   so contractor/vendor ledger settlement vouchers are NOT subtracted a second time;
+            //   only direct purchase vendor payments are deducted.
+            // - Other Expenses (AddExpense) already includes expense vouchers & vendor builties.
+            $dayExpensesDeducted = $dayJobExpense
+                + $dayVendorPurchasePayment
+                + $dayOtherExpense
+                + $dayStaffPayment
+                + $dayOtherMiscPayment;
+            $dayProfit = $dayNetJobsAmount - $dayExpensesDeducted;
 
-            // Staff Payment for this date
-            $dayStaffPayment = JournalVoucher::where('admin_or_user_id', $userId)
-                ->where('voucher_type', 'payment')
-                ->where('party_type', 'staff')
-                ->whereDate('voucher_date', $date)
-                ->sum('debit_amount');
+            $summaryStats['total_jobs'] += $dayJobs;
+            $summaryStats['total_jobs_amount'] += $dayJobsAmount;
+            $summaryStats['total_sale_returns'] += $daySaleReturns;
+            $summaryStats['net_jobs_amount'] += $dayNetJobsAmount;
+            $summaryStats['total_jobs_received'] += $dayJobsReceived;
+            $summaryStats['total_jobs_pending'] += $dayJobsPending;
+            $summaryStats['job_assignment_expense'] += $dayJobExpense;
+            $summaryStats['other_expenses'] += $dayOtherExpense;
+            $summaryStats['staff_payments'] += $dayStaffPayment;
+            $summaryStats['vendor_payments'] += $dayVendorPayment;
+            $summaryStats['vendor_purchase_payments'] += $dayVendorPurchasePayment;
+            $summaryStats['contractor_payments'] += $dayContractorPayment;
+            $summaryStats['sale_return_refunds'] += $daySaleReturnRefund;
+            $summaryStats['other_misc_payments'] += $dayOtherMiscPayment;
+            $summaryStats['total_payments_out'] += $dayPaymentsOut;
+            $summaryStats['total_receipts_in'] += $dayCustomerReceipt;
+            $summaryStats['total_expenses_deducted'] += $dayExpensesDeducted;
+            $summaryStats['net_profit'] += $dayProfit;
 
-            // Customer Receipt for this date (All cash/bank receipts for this date)
-            $dayCustomerReceipt = JournalVoucher::where('admin_or_user_id', $userId)
-                ->where('voucher_type', 'receipt')
-                ->whereDate('voucher_date', $date)
-                ->sum('credit_amount');
-
-            // Vendor Payment for this date
-            $dayVendorPayment = JournalVoucher::where('admin_or_user_id', $userId)
-                ->where('voucher_type', 'payment')
-                ->where('party_type', 'vendor')
-                ->whereDate('voucher_date', $date)
-                ->sum('debit_amount');
-
-            // Contractor Payment for this date
-            $dayContractorPayment = JournalVoucher::where('admin_or_user_id', $userId)
-                ->where('voucher_type', 'payment')
-                ->where('party_type', 'contractor')
-                ->whereDate('voucher_date', $date)
-                ->sum('debit_amount');
-
-            // Day Profit = Day Jobs Amount - Job Assignment Expense - Vendor Payment - Contractor Payment - Other Expense - Staff Payment
-            $dayProfit = $dayJobsAmount - $dayJobExpense - $dayVendorPayment - $dayContractorPayment - $dayOtherExpense - $dayStaffPayment;
-
-            // Only add if there's any activity
-            if ($dayJobs > 0 || $dayJobsAmount > 0 || $dayJobExpense > 0 || $dayOtherExpense > 0 || $dayStaffPayment > 0 || $dayCustomerReceipt > 0 || $dayVendorPayment > 0 || $dayContractorPayment > 0) {
+            if ($dayJobs > 0 || $dayJobsAmount > 0 || $daySaleReturns > 0 || $dayJobExpense > 0 || $dayOtherExpense > 0 || $dayPaymentsOut > 0 || $dayCustomerReceipt > 0) {
                 $dateWiseData[] = [
                     'date' => $date,
                     'formatted_date' => $currentDate->format('d M Y'),
                     'day_name' => $currentDate->format('l'),
                     'jobs_count' => $dayJobs,
                     'jobs_amount' => $dayJobsAmount,
+                    'sale_returns' => $daySaleReturns,
                     'job_expense' => $dayJobExpense,
                     'other_expense' => $dayOtherExpense,
                     'staff_payment' => $dayStaffPayment,
                     'customer_receipt' => $dayCustomerReceipt,
                     'vendor_payment' => $dayVendorPayment,
                     'contractor_payment' => $dayContractorPayment,
+                    'sale_return_refund' => $daySaleReturnRefund,
+                    'other_misc_payment' => $dayOtherMiscPayment,
                     'profit' => $dayProfit,
                 ];
             }
@@ -259,38 +151,148 @@ class BusinessReportController extends Controller
             $currentDate->addDay();
         }
 
+        $summaryStats['net_cash_flow'] = $summaryStats['total_receipts_in'] - $summaryStats['total_payments_out'];
+
         // Reverse to show latest first
         $dateWiseData = array_reverse($dateWiseData);
 
-        // Summary Stats
-        $summaryStats = [
-            'total_jobs' => $totalJobs,
-            'total_jobs_amount' => $totalJobsAmount,
-            'total_jobs_received' => $totalJobsReceived,
-            'total_jobs_pending' => $totalJobsPending,
-            'job_assignment_expense' => $jobAssignmentExpense,
-            'other_expenses' => $totalOtherExpenses,
-            'staff_payments' => $staffPayments,
-            'total_payments_out' => $totalPaymentsOut,
-            'total_receipts_in' => $totalReceiptsIn,
-            'vendor_payments' => $vendorPayments,
-            'contractor_payments' => $contractorPayments,
-            'net_profit' => $netProfit,
-        ];
+        // ==================== DUES & BALANCES ====================
+
+        $customerDues = (float) CustomerLedger::where('admin_or_user_id', $userId)
+            ->whereIn('id', function ($query) use ($userId) {
+                $query->select(DB::raw('MAX(id)'))
+                    ->from('customer_ledgers')
+                    ->where('admin_or_user_id', $userId)
+                    ->whereNull('deleted_at')
+                    ->groupBy('customer_id');
+            })
+            ->sum('closing_balance');
+
+        $vendorDues = (float) VendorLedger::where('admin_or_user_id', $userId)
+            ->whereIn('id', function ($query) use ($userId) {
+                $query->select(DB::raw('MAX(id)'))
+                    ->from('vendor_ledgers')
+                    ->where('admin_or_user_id', $userId)
+                    ->whereNull('deleted_at')
+                    ->groupBy('vendor_id');
+            })
+            ->sum('closing_balance');
+
+        $contractorDues = (float) ContractorLedger::where('admin_or_user_id', $userId)
+            ->whereIn('id', function ($query) use ($userId) {
+                $query->select(DB::raw('MAX(id)'))
+                    ->from('contractor_ledgers')
+                    ->where('admin_or_user_id', $userId)
+                    ->whereNull('deleted_at')
+                    ->groupBy('contractor_id');
+            })
+            ->sum('closing_balance');
+
+        $staffAdvances = (float) StaffAdvance::where('admin_or_user_id', $userId)
+            ->where('status', '!=', 'recovered')
+            ->sum('remaining_amount');
 
         $duesStats = [
-            'customer_dues' => $customerDues, // Use the fixed CustomerLedger calculation
+            'customer_dues' => $customerDues,
             'vendor_dues' => $vendorDues,
             'contractor_dues' => $contractorDues,
             'staff_advances' => $staffAdvances,
-            'total_customers' => $totalCustomers,
-            'total_vendors' => $totalVendors,
-            'total_staff' => $totalStaff,
-            'total_contractors' => $totalContractors,
+            'total_customers' => Customer::where('admin_or_user_id', $userId)->count(),
+            'total_vendors' => Vendor::where('admin_or_user_id', $userId)->count(),
+            'total_staff' => Salesman::where('admin_or_user_id', $userId)->where('status', 1)->count(),
+            'total_contractors' => Contractor::where('admin_or_user_id', $userId)->count(),
         ];
 
         return view('admin_panel.business_report.index', compact(
             'summaryStats', 'duesStats', 'dateWiseData', 'fromDate', 'toDate'
         ));
+    }
+
+    /**
+     * Confirmed local sales (excluding estimates) aggregated by sale_date.
+     */
+    private function getDailySales(int $userId, string $fromDate, string $toDate)
+    {
+        return LocalSale::where('admin_or_user_id', $userId)
+            ->where(function ($query) {
+                $query->whereNull('sale_type')
+                    ->orWhere('sale_type', '!=', 'estimate');
+            })
+            ->whereDate('sale_date', '>=', $fromDate)
+            ->whereDate('sale_date', '<=', $toDate)
+            ->select(
+                DB::raw('DATE(sale_date) as day_date'),
+                DB::raw('COUNT(*) as jobs_count'),
+                DB::raw('COALESCE(SUM(net_amount), 0) as jobs_amount'),
+                DB::raw('COALESCE(SUM(advance_amount), 0) as jobs_received'),
+                DB::raw('COALESCE(SUM(remaining_amount), 0) as jobs_pending')
+            )
+            ->groupBy(DB::raw('DATE(sale_date)'))
+            ->get()
+            ->keyBy('day_date');
+    }
+
+    /**
+     * Local sale returns (excluding distributor returns) aggregated by return_date.
+     */
+    private function getDailyReturns(int $userId, string $fromDate, string $toDate)
+    {
+        return SaleReturn::where('admin_or_user_id', $userId)
+            ->where(function ($query) {
+                $query->whereNull('sale_type')
+                    ->orWhere('sale_type', '!=', 'distributor');
+            })
+            ->whereDate('return_date', '>=', $fromDate)
+            ->whereDate('return_date', '<=', $toDate)
+            ->select(
+                DB::raw('DATE(return_date) as day_date'),
+                DB::raw('COALESCE(SUM(CASE WHEN total_return_amount > 0 THEN total_return_amount ELSE COALESCE(return_amount, 0) END), 0) as sale_returns')
+            )
+            ->groupBy(DB::raw('DATE(return_date)'))
+            ->get()
+            ->keyBy('day_date');
+    }
+
+    /**
+     * Accrued job assignment and operating expenses from add_expenses aggregated by expense_date.
+     */
+    private function getDailyExpenses(int $userId, string $fromDate, string $toDate)
+    {
+        return AddExpense::where('add_expenses.admin_or_user_id', $userId)
+            ->leftJoin('expenses', 'add_expenses.expense_id', '=', 'expenses.id')
+            ->whereDate('add_expenses.expense_date', '>=', $fromDate)
+            ->whereDate('add_expenses.expense_date', '<=', $toDate)
+            ->select(
+                DB::raw('DATE(add_expenses.expense_date) as day_date'),
+                DB::raw("COALESCE(SUM(CASE WHEN expenses.expense_name IN ('Job Assignment - Contractor', 'Job Assignment - Vendor') THEN add_expenses.amount ELSE 0 END), 0) as job_expense"),
+                DB::raw("COALESCE(SUM(CASE WHEN expenses.expense_name IS NULL OR expenses.expense_name NOT IN ('Job Assignment - Contractor', 'Job Assignment - Vendor') THEN add_expenses.amount ELSE 0 END), 0) as other_expense")
+            )
+            ->groupBy(DB::raw('DATE(add_expenses.expense_date)'))
+            ->get()
+            ->keyBy('day_date');
+    }
+
+    /**
+     * Cash/bank receipts and payment vouchers aggregated by voucher_date.
+     */
+    private function getDailyVouchers(int $userId, string $fromDate, string $toDate)
+    {
+        return JournalVoucher::where('admin_or_user_id', $userId)
+            ->whereDate('voucher_date', '>=', $fromDate)
+            ->whereDate('voucher_date', '<=', $toDate)
+            ->select(
+                DB::raw('DATE(voucher_date) as day_date'),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'receipt' THEN credit_amount ELSE 0 END), 0) as receipts_in"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' THEN debit_amount ELSE 0 END), 0) as payments_out"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' AND party_type = 'vendor' THEN debit_amount ELSE 0 END), 0) as vendor_payments"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' AND party_type = 'vendor' AND reference_type = 'purchase' THEN debit_amount ELSE 0 END), 0) as vendor_purchase_payments"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' AND party_type = 'contractor' THEN debit_amount ELSE 0 END), 0) as contractor_payments"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' AND party_type = 'staff' THEN debit_amount ELSE 0 END), 0) as staff_payments"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' AND reference_type = 'sale_return' THEN debit_amount ELSE 0 END), 0) as sale_return_refunds"),
+                DB::raw("COALESCE(SUM(CASE WHEN voucher_type = 'payment' AND (party_type IS NULL OR party_type NOT IN ('vendor', 'contractor', 'staff', 'expense')) AND (reference_type IS NULL OR reference_type != 'sale_return') THEN debit_amount ELSE 0 END), 0) as other_misc_payments")
+            )
+            ->groupBy(DB::raw('DATE(voucher_date)'))
+            ->get()
+            ->keyBy('day_date');
     }
 }

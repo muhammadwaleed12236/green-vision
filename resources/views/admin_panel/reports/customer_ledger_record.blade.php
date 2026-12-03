@@ -240,7 +240,7 @@
                         });
                     }
 
-                    // 2.1 Journal Receipts (Vendor pays us)
+                    // 2.1 Journal Receipts (Customer pays us)
                     if (Array.isArray(response.receipts)) {
                         response.receipts.forEach(entry => {
                             allEntries.push({
@@ -248,6 +248,18 @@
                                 type: 'journal_receipt',
                                 remarks: entry.remarks || 'Customer Receipt Voucher',
                                 amount: parseFloat(entry.credit_amount) || 0
+                            });
+                        });
+                    }
+
+                    // 2.2 Journal Payments (Cash refund paid to customer)
+                    if (Array.isArray(response.payments)) {
+                        response.payments.forEach(entry => {
+                            allEntries.push({
+                                date: entry.voucher_date,
+                                type: 'journal_payment',
+                                remarks: entry.remarks || 'Customer Refund Voucher',
+                                amount: parseFloat(entry.debit_amount) || 0
                             });
                         });
                     }
@@ -326,6 +338,19 @@
                                     <td class="text-success fw-bold">Receipt Voucher<br><small class="text-muted">${entry.remarks || ''}</small></td>
                                     <td>-</td>
                                     <td class="text-success fw-bold">PKR ${credit.toFixed(2)}</td>
+                                    <td class="fw-bold ${balance < 0 ? 'text-danger' : 'text-success'}">PKR ${balance.toFixed(2)}</td>
+                                </tr>`;
+                        } else if (entry.type === 'journal_payment') {
+                            let debit = entry.amount;
+                            totalDebit += debit;
+                            balance += debit;
+                            rowHtml = `
+                                <tr style="background:#fff3e0;">
+                                    <td>${formatDate(entry.date)}</td>
+                                    <td>-</td>
+                                    <td class="text-warning fw-bold">Refund / Payment Voucher<br><small class="text-muted">${entry.remarks || ''}</small></td>
+                                    <td class="text-warning fw-bold">PKR ${debit.toFixed(2)}</td>
+                                    <td>-</td>
                                     <td class="fw-bold ${balance < 0 ? 'text-danger' : 'text-success'}">PKR ${balance.toFixed(2)}</td>
                                 </tr>`;
                         } else if (entry.type === 'sale_return') {

@@ -208,17 +208,18 @@
         white-space: normal;
         word-break: break-word;
     }
-    .br-table th:nth-child(1)  { width: 11%; }
-    .br-table th:nth-child(2)  { width: 9%; }
+    .br-table th:nth-child(1)  { width: 10%; }
+    .br-table th:nth-child(2)  { width: 8%; }
     .br-table th:nth-child(3)  { width: 5%; }
-    .br-table th:nth-child(4)  { width: 10%; }
-    .br-table th:nth-child(5)  { width: 10%; }
-    .br-table th:nth-child(6)  { width: 9%; }
-    .br-table th:nth-child(7)  { width: 9%; }
-    .br-table th:nth-child(8)  { width: 9%; }
+    .br-table th:nth-child(4)  { width: 9%; }
+    .br-table th:nth-child(5)  { width: 8%; }
+    .br-table th:nth-child(6)  { width: 8%; }
+    .br-table th:nth-child(7)  { width: 8%; }
+    .br-table th:nth-child(8)  { width: 8%; }
     .br-table th:nth-child(9)  { width: 9%; }
     .br-table th:nth-child(10) { width: 9%; }
-    .br-table th:nth-child(11) { width: 10%; }
+    .br-table th:nth-child(11) { width: 9%; }
+    .br-table th:nth-child(12) { width: 9%; }
 
     /* ---------- Tablet & below (991px) ---------- */
     @media (max-width: 991.98px) {
@@ -392,47 +393,69 @@
             <div class="section-card">
                 <div class="section-title"><i class="fas fa-briefcase"></i>Jobs Summary (Invoices)</div>
                 <div class="row g-3">
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-4">
                         <div class="stat-box blue">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <div class="stat-value">{{ number_format($summaryStats['total_jobs']) }}</div>
-                                    <div class="stat-label">Total Jobs</div>
+                                    <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['total_jobs']) }}</div>
+                                    <div class="stat-label" style="font-size: 0.75rem;">Total Jobs</div>
                                 </div>
-                                <div class="stat-icon blue"><i class="fas fa-clipboard-list"></i></div>
+                                <div class="stat-icon blue" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-clipboard-list"></i></div>
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-4">
                         <div class="stat-box green">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <div class="stat-value">{{ number_format($summaryStats['total_jobs_amount']) }}</div>
-                                    <div class="stat-label">Jobs Amount</div>
+                                    <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['total_jobs_amount']) }}</div>
+                                    <div class="stat-label" style="font-size: 0.75rem;">Jobs Amount</div>
                                 </div>
-                                <div class="stat-icon green"><i class="fas fa-money-bill-wave"></i></div>
+                                <div class="stat-icon green" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-money-bill-wave"></i></div>
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-4">
+                        <div class="stat-box red">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['total_sale_returns']) }}</div>
+                                    <div class="stat-label" style="font-size: 0.75rem;">Sale Returns</div>
+                                </div>
+                                <div class="stat-icon red" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-undo-alt"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-2 col-md-4">
+                        <div class="stat-box green">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['net_jobs_amount']) }}</div>
+                                    <div class="stat-label" style="font-size: 0.75rem;">Net Jobs Revenue</div>
+                                </div>
+                                <div class="stat-icon green" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-check-circle"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-2 col-md-4">
                         <div class="stat-box cyan">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <div class="stat-value">{{ number_format($summaryStats['total_jobs_received']) }}</div>
-                                    <div class="stat-label">Amount Received</div>
+                                    <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['total_jobs_received']) }}</div>
+                                    <div class="stat-label" style="font-size: 0.75rem;">Amount Received</div>
                                 </div>
-                                <div class="stat-icon cyan"><i class="fas fa-hand-holding-usd"></i></div>
+                                <div class="stat-icon cyan" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-hand-holding-usd"></i></div>
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-4">
                         <div class="stat-box yellow">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <div class="stat-value">{{ number_format($summaryStats['total_jobs_pending']) }}</div>
-                                    <div class="stat-label">Amount Pending</div>
+                                    <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['total_jobs_pending']) }}</div>
+                                    <div class="stat-label" style="font-size: 0.75rem;">Amount Pending</div>
                                 </div>
-                                <div class="stat-icon yellow"><i class="fas fa-clock"></i></div>
+                                <div class="stat-icon yellow" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-clock"></i></div>
                             </div>
                         </div>
                     </div>
@@ -515,6 +538,11 @@
                                 <div>
                                     <div class="stat-value" style="font-size: 1.2rem;">{{ number_format($summaryStats['total_payments_out']) }}</div>
                                     <div class="stat-label" style="font-size: 0.75rem;">Total OutFlow</div>
+                                    @if(($summaryStats['sale_return_refunds'] + $summaryStats['other_misc_payments']) > 0)
+                                        <small class="text-muted d-block" style="font-size: 0.68rem;">
+                                            Refunds/Other: {{ number_format($summaryStats['sale_return_refunds'] + $summaryStats['other_misc_payments']) }}
+                                        </small>
+                                    @endif
                                 </div>
                                 <div class="stat-icon red" style="width: 40px; height: 40px; font-size: 1rem;"><i class="fas fa-arrow-up"></i></div>
                             </div>
@@ -530,7 +558,9 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <div class="text-start">
                                 <h5 class="mb-1">{{ $summaryStats['net_profit'] >= 0 ? 'NET PROFIT' : 'NET LOSS' }}</h5>
-                                <small style="opacity:0.8">Jobs Amount - All Expenses</small>
+                                <small style="opacity:0.85">
+                                    Net Jobs ({{ number_format($summaryStats['net_jobs_amount']) }}) - Expenses ({{ number_format($summaryStats['total_expenses_deducted']) }})
+                                </small>
                             </div>
                             <div class="profit-value">
                                 PKR {{ number_format(abs($summaryStats['net_profit'])) }}
@@ -543,17 +573,25 @@
                 </div>
                 <div class="col-lg-6">
                     <div class="section-card h-100 mb-0">
-                        <div class="row">
-                            <div class="col-6 mb-3">
+                        <div class="row g-2">
+                            <div class="col-4">
                                 <div class="dues-box">
                                     <div class="value text-success">{{ number_format($summaryStats['total_receipts_in']) }}</div>
                                     <div class="label">Total Receipts In</div>
                                 </div>
                             </div>
-                            <div class="col-6 mb-3">
+                            <div class="col-4">
                                 <div class="dues-box">
                                     <div class="value text-danger">{{ number_format($summaryStats['total_payments_out']) }}</div>
                                     <div class="label">Total Payments Out</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="dues-box">
+                                    <div class="value {{ $summaryStats['net_cash_flow'] >= 0 ? 'text-primary' : 'text-danger' }}">
+                                        {{ $summaryStats['net_cash_flow'] >= 0 ? '+' : '' }}{{ number_format($summaryStats['net_cash_flow']) }}
+                                    </div>
+                                    <div class="label">Net Cash Flow</div>
                                 </div>
                             </div>
                         </div>
@@ -615,6 +653,7 @@
                                 <th>Day</th>
                                 <th class="text-center">Jobs</th>
                                 <th class="text-end">Jobs Amount</th>
+                                <th class="text-end">Sale Returns</th>
                                 <th class="text-end">Job Exp (Accr)</th>
                                 <th class="text-end">Vendor Paid</th>
                                 <th class="text-end">Contractor Paid</th>
@@ -639,6 +678,13 @@
                                 <td data-label="Jobs Amount" class="text-end">
                                     @if($day['jobs_amount'] > 0)
                                         <span class="text-success fw-bold">{{ number_format($day['jobs_amount']) }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td data-label="Sale Returns" class="text-end">
+                                    @if($day['sale_returns'] > 0)
+                                        <span class="text-danger fw-bold">{{ number_format($day['sale_returns']) }}</span>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
@@ -695,7 +741,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="11" class="text-center py-4">
+                                <td colspan="12" class="text-center py-4">
                                     <i class="fas fa-calendar-times fa-3x text-muted mb-3 d-block"></i>
                                     <h5 class="text-muted">No data for selected period</h5>
                                 </td>
@@ -708,6 +754,7 @@
                                 <td colspan="2" data-label=""><strong>TOTAL</strong></td>
                                 <td data-label="Jobs" class="text-center"><strong>{{ $summaryStats['total_jobs'] }}</strong></td>
                                 <td data-label="Jobs Amount" class="text-end"><strong class="text-success">{{ number_format($summaryStats['total_jobs_amount']) }}</strong></td>
+                                <td data-label="Sale Returns" class="text-end"><strong class="text-danger">{{ number_format($summaryStats['total_sale_returns']) }}</strong></td>
                                 <td data-label="Job Exp (Accr)" class="text-end"><strong class="text-muted small">{{ number_format($summaryStats['job_assignment_expense']) }}</strong></td>
                                 <td data-label="Vendor Paid" class="text-end"><strong class="text-danger">{{ number_format($summaryStats['vendor_payments']) }}</strong></td>
                                 <td data-label="Contractor Paid" class="text-end"><strong class="text-warning">{{ number_format($summaryStats['contractor_payments']) }}</strong></td>
