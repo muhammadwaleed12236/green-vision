@@ -28,15 +28,17 @@ class ProfitReportController extends Controller
         $toDate = $request->input('to_date', now()->format('Y-m-d'));
         $saleType = $request->input('sale_type', 'sale'); // 'sale' or 'all_confirmed'
 
-        // Preload products for fast lookup by item_name
-        $productsByName = Product::where('admin_or_user_id', $userId)
-            ->get()
-            ->keyBy('item_name');
+        // Preload products for fast lookup by item_name (exact and normalized)
+        $userProducts = Product::where('admin_or_user_id', $userId)->get();
+        $productsByName = $userProducts->keyBy('item_name');
+        $productsByNormName = $userProducts->keyBy(fn ($p) => trim(mb_strtolower($p->item_name ?? '')));
 
         // Fallback map of all products in case products were created by another admin
-        $allProductsByName = Product::all()->keyBy('item_name');
+        $allProducts = Product::all();
+        $allProductsByName = $allProducts->keyBy('item_name');
+        $allProductsByNormName = $allProducts->keyBy(fn ($p) => trim(mb_strtolower($p->item_name ?? '')));
 
-        $salesQuery = LocalSale::with(['customer', 'vendor'])
+        $salesQuery = LocalSale::with(['customer', 'vendor', 'stockOuts.product'])
             ->where('admin_or_user_id', $userId)
             ->whereDate('sale_date', '>=', $fromDate)
             ->whereDate('sale_date', '<=', $toDate);
@@ -73,6 +75,7 @@ class ProfitReportController extends Controller
             $invoiceCost = 0.0;
             $invoiceHasUnmatched = false;
             $itemLabels = [];
+            $countedProductIds = [];
 
             foreach ($items as $idx => $itemName) {
                 if (empty($itemName)) {
@@ -89,13 +92,23 @@ class ProfitReportController extends Controller
                 $isManualDimensions = ! empty($height) || ! empty($width);
                 $effectiveQty = ($isManualDimensions && $unit === 'in') ? ($qty / 12.0) : $qty;
 
-                $product = $productsByName->get($itemName) ?? $allProductsByName->get($itemName);
-                $hasSnapshottedCost = isset($costPrices[$idx]) && is_numeric($costPrices[$idx]);
-                $unitCost = $hasSnapshottedCost
-                    ? floatval($costPrices[$idx])
-                    : ($product ? floatval($product->wholesale_price ?? 0) : 0.0);
+                $normName = trim(mb_strtolower($itemName));
+                $product = $productsByName->get($itemName)
+                    ?? $allProductsByName->get($itemName)
+                    ?? $productsByNormName->get($normName)
+                    ?? $allProductsByNormName->get($normName);
 
-                if (! $hasSnapshottedCost && ! $product) {
+                if ($product) {
+                    $countedProductIds[$product->id] = true;
+                }
+
+                $hasSnapshottedCost = isset($costPrices[$idx]) && is_numeric($costPrices[$idx]);
+                $snapshottedCost = $hasSnapshottedCost ? floatval($costPrices[$idx]) : 0.0;
+                $productCost = $product ? floatval($product->wholesale_price ?? 0) : 0.0;
+                // Deduct product cost even if bill price/amount was zeroed out or cost_price was 0
+                $unitCost = $snapshottedCost > 0 ? $snapshottedCost : $productCost;
+
+                if (! $hasSnapshottedCost && ! $product && ! $isManualDimensions) {
                     $invoiceHasUnmatched = true;
                     $hasAnyUnmatchedCost = true;
                 }
@@ -121,6 +134,47 @@ class ProfitReportController extends Controller
                 $productSummary[$itemName]['sale_amount'] += $lineSaleAmount;
                 $productSummary[$itemName]['cost_amount'] += $lineCost;
                 $productSummary[$itemName]['profit'] += ($lineSaleAmount - $lineCost);
+            }
+
+            // Also deduct cost of any StockOut items linked to this sale that were not already listed on the invoice
+            $autoStockOutReason = 'Sale - ' . $sale->invoice_number;
+            foreach ($sale->stockOuts as $stockOut) {
+                if ($stockOut->reason === $autoStockOutReason && isset($countedProductIds[$stockOut->product_id])) {
+                    continue;
+                }
+                if (isset($countedProductIds[$stockOut->product_id]) && $sale->sale_type === 'sale') {
+                    continue;
+                }
+
+                $soQty = floatval($stockOut->total_stock ?? 0);
+                if ($soQty <= 0) {
+                    continue;
+                }
+
+                $soProduct = $stockOut->product;
+                $soName = $soProduct ? $soProduct->item_name : ('Product #' . $stockOut->product_id);
+                $soUnit = $soProduct ? ($soProduct->unit ?? 'pcs') : 'pcs';
+                $soUnitCost = $soProduct ? floatval($soProduct->wholesale_price ?? 0) : 0.0;
+                $soCost = $soUnitCost * $soQty;
+
+                $invoiceCost += $soCost;
+                $itemLabels[] = $soName . ' (' . rtrim(rtrim(number_format($soQty, 2), '0'), '.') . ' ' . $soUnit . ' - StockOut)';
+
+                if (! isset($productSummary[$soName])) {
+                    $productSummary[$soName] = [
+                        'item_name' => $soName,
+                        'qty' => 0.0,
+                        'unit' => $soUnit ?: 'pcs',
+                        'sale_amount' => 0.0,
+                        'cost_amount' => 0.0,
+                        'profit' => 0.0,
+                        'has_cost' => (bool) $soProduct,
+                    ];
+                }
+
+                $productSummary[$soName]['qty'] += $soQty;
+                $productSummary[$soName]['cost_amount'] += $soCost;
+                $productSummary[$soName]['profit'] -= $soCost;
             }
 
             $grossSale = floatval($sale->grand_total ?? array_sum($amounts));

@@ -28,4 +28,53 @@ class Product extends Model
     {
         return $this->hasMany(StockOut::class, 'product_id');
     }
+
+    /**
+     * Add stock quantity and update wholesale_price using weighted average.
+     */
+    public function applyStockWithWeightedAverage(int $qty, float $rate, bool $save = true): void
+    {
+        $oldStock = (float) ($this->initial_stock ?? 0);
+        $oldPrice = (float) ($this->wholesale_price ?? 0);
+
+        if ($qty > 0) {
+            if ($oldStock > 0 && $oldPrice > 0) {
+                $avgPrice = (($oldStock * $oldPrice) + ($qty * $rate)) / ($oldStock + $qty);
+                $this->wholesale_price = round($avgPrice, 2);
+            } else {
+                $this->wholesale_price = round($rate, 2);
+            }
+
+            $this->initial_stock = (int) ($oldStock + $qty);
+        } elseif ($oldStock <= 0 && $rate > 0) {
+            $this->wholesale_price = round($rate, 2);
+        }
+
+        if ($save) {
+            $this->save();
+        }
+    }
+
+    /**
+     * Reverse a previously applied stock quantity and rate contribution.
+     */
+    public function reverseStockFromWeightedAverage(int $qty, float $rate, bool $save = true): void
+    {
+        $currentStock = (float) ($this->initial_stock ?? 0);
+        $currentPrice = (float) ($this->wholesale_price ?? 0);
+        $remainingStock = max(0, $currentStock - $qty);
+
+        if ($qty > 0 && $remainingStock > 0 && $rate > 0) {
+            $remainingValue = ($currentStock * $currentPrice) - ($qty * $rate);
+            if ($remainingValue > 0) {
+                $this->wholesale_price = round($remainingValue / $remainingStock, 2);
+            }
+        }
+
+        $this->initial_stock = (int) $remainingStock;
+
+        if ($save) {
+            $this->save();
+        }
+    }
 }
