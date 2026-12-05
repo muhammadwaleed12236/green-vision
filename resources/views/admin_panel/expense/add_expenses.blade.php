@@ -148,6 +148,25 @@
                 max-width: 100%;
             }
         }
+
+        /* Match Select2 dropdown inside expense modals to Bootstrap form-control */
+        #addExpenseModal .select2-container--default .select2-selection--single,
+        #editExpenseModal .select2-container--default .select2-selection--single {
+            height: 40px;
+            border: 1px solid #dce1e5;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+        }
+        #addExpenseModal .select2-container--default .select2-selection--single .select2-selection__rendered,
+        #editExpenseModal .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 38px;
+            padding-left: 12px;
+        }
+        #addExpenseModal .select2-container--default .select2-selection--single .select2-selection__arrow,
+        #editExpenseModal .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 38px;
+        }
     </style>
 
     <div class="page-wrapper">
@@ -245,7 +264,7 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">Expense Category</label>
-                        <select class="form-control" name="expense_category" required>
+                        <select class="form-control" id="add_expense_category" name="expense_category" required>
                             <option value="">Select Category</option>
                             @foreach($expenseCategories as $category)
                                 <option value="{{ $category->expense_name }}">{{ $category->expense_name }}</option>
@@ -324,6 +343,23 @@
 
 
 <script>
+    $(document).ready(function () {
+        // Initialize searchable Select2 dropdowns inside modals
+        $("#add_expense_category").select2({
+            dropdownParent: $("#addExpenseModal"),
+            placeholder: "Select Category",
+            allowClear: true,
+            width: "100%"
+        });
+
+        $("#edit_expense_category").select2({
+            dropdownParent: $("#editExpenseModal"),
+            placeholder: "Select Category",
+            allowClear: true,
+            width: "100%"
+        });
+    });
+
     // DELETE Expense with SweetAlert and AJAX
     $(document).on("click", ".deleteExpenseBtn", function (e) {
         e.preventDefault();
@@ -370,12 +406,7 @@
         let description = $(this).data("description");
 
         $("#edit_expense_id").val(id);
-        $("#edit_expense_category").val(category);
-
-        // Properly selecting the category in dropdown
-        $("#edit_expense_category option").each(function () {
-            $(this).prop("selected", $(this).val() == category);
-        });
+        $("#edit_expense_category").val(category).trigger("change");
 
         $("#edit_expense_title").val(title);
         $("#edit_expense_amount").val(amount);
