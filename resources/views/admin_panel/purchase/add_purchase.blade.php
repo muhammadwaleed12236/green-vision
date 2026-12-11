@@ -206,13 +206,15 @@
                             <table class="table table-bordered align-middle text-center" id="purchaseTable">
                                 <thead>
                                     <tr>
-                                        <th style="width: 6%">#</th>
+                                        <th style="width: 5%">#</th>
                                         <th>Product Name</th>
+                                        <th>H</th>
+                                        <th>W</th>
                                         <th>Quantity</th>
                                         <th>Unit</th>
                                         <th>Price/unit</th>
                                         <th>Amount</th>
-                                        <th style="width: 13%">Action</th>
+                                        <th style="width: 11%">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -220,21 +222,21 @@
                                 </tbody>
                                 <tfoot>
                                     <tr>
-                                        <td colspan="5" class="text-end fw-bold">Grand Total:</td>
+                                        <td colspan="7" class="text-end fw-bold">Grand Total:</td>
                                         <td><input type="number"
                                                 class="form-control form-control-lg fw-bold text-center" id="grandTotal"
                                                 name="grand_total" readonly></td>
                                         <td></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="5" class="text-end fw-bold">Amount Paid to Vendor:</td>
+                                        <td colspan="7" class="text-end fw-bold">Amount Paid to Vendor:</td>
                                         <td><input type="number"
                                                 class="form-control form-control-lg fw-bold text-center text-success" id="paidAmount"
                                                 name="paid_amount" min="0" value="0"></td>
                                         <td></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="5" class="text-end fw-bold">Remaining Due:</td>
+                                        <td colspan="7" class="text-end fw-bold">Remaining Due:</td>
                                         <td><input type="number"
                                                 class="form-control form-control-lg fw-bold text-center text-danger" id="remainingDue"
                                                 name="remaining_due" value="0" readonly></td>
@@ -391,25 +393,31 @@
 
     /* Column Widths */
     #purchaseTable th:nth-child(1),
-    #purchaseTable td:nth-child(1) { width: 6%; } /* # */
+    #purchaseTable td:nth-child(1) { width: 5%; } /* # */
 
     #purchaseTable th:nth-child(2),
-    #purchaseTable td:nth-child(2) { width: 27%; } /* Product Name */
+    #purchaseTable td:nth-child(2) { width: 24%; } /* Product Name */
 
     #purchaseTable th:nth-child(3),
-    #purchaseTable td:nth-child(3) { width: 13%; } /* Quantity */
+    #purchaseTable td:nth-child(3) { width: 8%; } /* H */
 
     #purchaseTable th:nth-child(4),
-    #purchaseTable td:nth-child(4) { width: 13%; } /* Unit */
+    #purchaseTable td:nth-child(4) { width: 8%; } /* W */
 
     #purchaseTable th:nth-child(5),
-    #purchaseTable td:nth-child(5) { width: 14%; } /* Price/unit */
+    #purchaseTable td:nth-child(5) { width: 13%; } /* Quantity */
 
     #purchaseTable th:nth-child(6),
-    #purchaseTable td:nth-child(6) { width: 14%; } /* amount */
+    #purchaseTable td:nth-child(6) { width: 10%; } /* Unit */
 
     #purchaseTable th:nth-child(7),
-    #purchaseTable td:nth-child(7) { width: 13%; } /* Action */
+    #purchaseTable td:nth-child(7) { width: 11%; } /* Price/unit */
+
+    #purchaseTable th:nth-child(8),
+    #purchaseTable td:nth-child(8) { width: 11%; } /* amount */
+
+    #purchaseTable th:nth-child(9),
+    #purchaseTable td:nth-child(9) { width: 10%; } /* Action */
 
     /* Input Styling in Table */
     #purchaseTable .form-control {
@@ -692,8 +700,19 @@
             <div class="autocomplete-list d-none"></div>
         </td>
 
+        <td data-label="H">
+            <input type="text" class="form-control h-input p-1 text-center" name="height[]" placeholder="H">
+        </td>
+
+        <td data-label="W">
+            <input type="text" class="form-control w-input p-1 text-center" name="width[]" placeholder="W">
+        </td>
+
         <td data-label="Qty">
-            <input type="number" class="form-control pcx" name="pcs[]" min="0" value="0">
+            <div class="d-flex align-items-center gap-1">
+                <input type="number" class="form-control pcx" name="pcs[]" min="0" step="any" value="0">
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 row-unit-toggle" title="Feet / Inches" style="font-size: 11px; height: 32px; min-width: 28px;">ft</button>
+            </div>
         </td>
 
         <td data-label="Unit">
@@ -914,6 +933,34 @@
             calculateRow(row);
         });
 
+        // Auto-calc Qty from Height (H) x Width (W)
+        $(document).on('input change', '.h-input, .w-input', function () {
+            let row = $(this).closest('tr');
+            let h = parseFloat(row.find('.h-input').val()) || 0;
+            let w = parseFloat(row.find('.w-input').val()) || 0;
+            let unit = row.find('.row-unit-toggle').text().trim();
+            let qty = h * w;
+
+            if (unit === 'in') {
+                qty = qty * 12;
+            }
+
+            row.find('.pcx').val(qty.toFixed(2));
+            calculateRow(row);
+        });
+
+        // Feet / Inches Unit Toggle Button
+        $(document).on('click', '.row-unit-toggle', function () {
+            if ($(this).text().trim() === 'ft') {
+                $(this).text('in');
+                $(this).removeClass('btn-outline-secondary').addClass('btn-outline-primary');
+            } else {
+                $(this).text('ft');
+                $(this).removeClass('btn-outline-primary').addClass('btn-outline-secondary');
+            }
+            $(this).closest('tr').find('.h-input').trigger('input');
+        });
+
         $(document).on('input', '.amount', function () {
             calculateGrandTotal();
         });
@@ -922,9 +969,11 @@
             let rate = parseFloat(row.find('.rate').val()) || 0;
             let pcs = parseFloat(row.find('.pcx').val()) || 0;
 
-            let gross = rate * pcs;
-            row.find('.gross-total').val(gross);
-            row.find('.amount').val(gross);
+            // In inches mode QTY is shown x12, but the amount is charged on the feet quantity
+            let billQty = (row.find('.row-unit-toggle').text().trim() === 'in') ? pcs / 12 : pcs;
+            let gross = rate * billQty;
+            row.find('.gross-total').val(gross.toFixed(2));
+            row.find('.amount').val(gross.toFixed(2));
 
             calculateGrandTotal();
         }
@@ -932,9 +981,9 @@
         function calculateGrandTotal() {
             let total = 0;
             $('.amount').each(function () {
-                total += parseInt($(this).val()) || 0;
+                total += parseFloat($(this).val()) || 0;
             });
-            $('#grandTotal').val(total);
+            $('#grandTotal').val(total.toFixed(2));
             calculateRemainingDue();
         }
 
