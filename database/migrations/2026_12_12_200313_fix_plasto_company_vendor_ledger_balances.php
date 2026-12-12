@@ -20,7 +20,7 @@ return new class extends Migration
                 ->update([
                     'opening_balance' => DB::raw('ABS(opening_balance)'),
                     'previous_balance' => DB::raw('ABS(previous_balance)'),
-                    'closing_balance' => 3500000,
+                    'closing_balance' => 4000000,
                     'updated_at' => now(),
                 ]);
         }
