@@ -477,11 +477,24 @@
 {{-- JAVASCRIPT --}}
 <script>
 $(document).ready(function() {
+    // Initialize Select2 with search inside both modals
+    $('#payment_party_id').select2({
+        dropdownParent: $('#paymentModal'),
+        width: '100%',
+        placeholder: 'Select Party'
+    });
+
+    $('#receipt_party_id').select2({
+        dropdownParent: $('#receiptModal'),
+        width: '100%',
+        placeholder: 'Select Party'
+    });
+
     // Load parties when party type changes - PAYMENT
     $('#payment_party_type').on('change', function() {
         let type = $(this).val();
         if (!type) {
-            $('#payment_party_id').html('<option value="">Select party type first</option>');
+            $('#payment_party_id').html('<option value="">Select party type first</option>').trigger('change');
             return;
         }
 
@@ -496,7 +509,7 @@ $(document).ready(function() {
                         let balStr = bal === 0 ? '0' : Math.abs(bal) + (bal < 0 ? ' Dr' : ' Cr');
                         options += `<option value="${party.id}">${party.name} (Balance: ₨${balStr})</option>`;
                     });
-                    $('#payment_party_id').html(options);
+                    $('#payment_party_id').html(options).trigger('change');
                 } else {
                     Swal.fire('Error', 'Could not load parties', 'error');
                 }
@@ -511,7 +524,7 @@ $(document).ready(function() {
     $('#receipt_party_type').on('change', function() {
         let type = $(this).val();
         if (!type) {
-            $('#receipt_party_id').html('<option value="">Select party type first</option>');
+            $('#receipt_party_id').html('<option value="">Select party type first</option>').trigger('change');
             return;
         }
 
@@ -526,7 +539,7 @@ $(document).ready(function() {
                         let balStr = bal === 0 ? '0' : Math.abs(bal) + (bal < 0 ? ' Dr' : ' Cr');
                         options += `<option value="${party.id}">${party.name} (Balance: ₨${balStr})</option>`;
                     });
-                    $('#receipt_party_id').html(options);
+                    $('#receipt_party_id').html(options).trigger('change');
                 } else {
                     Swal.fire('Error', 'Could not load parties', 'error');
                 }
