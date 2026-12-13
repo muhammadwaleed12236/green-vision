@@ -581,10 +581,25 @@
             // Disable button and show loading
             submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Submitting...');
 
+            // Build JSON payload so large purchases (70+ items) do not hit PHP max_input_vars
+            let payload = {};
+            $.each(form.serializeArray(), function(_, field) {
+                if (field.name.endsWith('[]')) {
+                    let key = field.name.slice(0, -2);
+                    if (!Array.isArray(payload[key])) {
+                        payload[key] = [];
+                    }
+                    payload[key].push(field.value);
+                } else {
+                    payload[field.name] = field.value;
+                }
+            });
+
             $.ajax({
                 url: form.attr('action'),
                 method: 'POST',
-                data: form.serialize(),
+                contentType: 'application/json; charset=utf-8',
+                data: JSON.stringify(payload),
                 success: function (response) {
                     submitBtn.prop('disabled', false).html(originalText);
 
