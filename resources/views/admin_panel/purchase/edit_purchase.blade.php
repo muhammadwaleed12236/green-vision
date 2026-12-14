@@ -74,6 +74,8 @@
                                     <tr>
                                         <th style="width: 50px">#</th>
                                         <th>Product Name</th>
+                                        <th>H</th>
+                                        <th>W</th>
                                         <th>Quantity</th>
                                         <th>Unit</th>
                                         <th>Price/unit</th>
@@ -86,7 +88,7 @@
                                 </tbody>
                                 <tfoot>
                                     <tr>
-                                        <td colspan="5" class="text-end fw-bold">Grand Total:</td>
+                                        <td colspan="7" class="text-end fw-bold">Grand Total:</td>
                                         <td>
                                             <input type="number" class="form-control form-control-lg fw-bold text-center"
                                                 id="grandTotal" name="grand_total"
@@ -95,7 +97,7 @@
                                         <td></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="5" class="text-end fw-bold">Amount Paid to Vendor:</td>
+                                        <td colspan="7" class="text-end fw-bold">Amount Paid to Vendor:</td>
                                         <td>
                                             <input type="number" class="form-control form-control-lg fw-bold text-center text-success"
                                                 id="paidAmount" name="paid_amount"
@@ -104,7 +106,7 @@
                                         <td></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="5" class="text-end fw-bold">Remaining Due:</td>
+                                        <td colspan="7" class="text-end fw-bold">Remaining Due:</td>
                                         <td>
                                             <input type="number" class="form-control form-control-lg fw-bold text-center text-danger"
                                                 id="remainingDue" name="remaining_due"
@@ -212,12 +214,14 @@
 
     /* Column Widths */
     #purchaseTable th:nth-child(1), #purchaseTable td:nth-child(1) { width: 50px; } /* # */
-    #purchaseTable th:nth-child(2), #purchaseTable td:nth-child(2) { width: 220px; } /* Product Name */
-    #purchaseTable th:nth-child(3), #purchaseTable td:nth-child(3) { width: 100px; } /* Quantity */
-    #purchaseTable th:nth-child(4), #purchaseTable td:nth-child(4) { width: 100px; } /* Unit */
-    #purchaseTable th:nth-child(5), #purchaseTable td:nth-child(5) { width: 110px; } /* Price/unit */
-    #purchaseTable th:nth-child(6), #purchaseTable td:nth-child(6) { width: 120px; } /* amount */
-    #purchaseTable th:nth-child(7), #purchaseTable td:nth-child(7) { width: 80px; } /* Action */
+    #purchaseTable th:nth-child(2), #purchaseTable td:nth-child(2) { width: 200px; } /* Product Name */
+    #purchaseTable th:nth-child(3), #purchaseTable td:nth-child(3) { width: 70px; } /* H */
+    #purchaseTable th:nth-child(4), #purchaseTable td:nth-child(4) { width: 70px; } /* W */
+    #purchaseTable th:nth-child(5), #purchaseTable td:nth-child(5) { width: 130px; } /* Quantity */
+    #purchaseTable th:nth-child(6), #purchaseTable td:nth-child(6) { width: 90px; } /* Unit */
+    #purchaseTable th:nth-child(7), #purchaseTable td:nth-child(7) { width: 100px; } /* Price/unit */
+    #purchaseTable th:nth-child(8), #purchaseTable td:nth-child(8) { width: 110px; } /* amount */
+    #purchaseTable th:nth-child(9), #purchaseTable td:nth-child(9) { width: 80px; } /* Action */
 
     #purchaseTable .form-control {
         width: 100% !important;
@@ -307,7 +311,16 @@ $(document).ready(function () {
                 <div class="autocomplete-list d-none"></div>
             </td>
             <td>
-                <input type="number" class="form-control pcx" name="pcs[]" min="1" value="${pcs || 1}">
+                <input type="text" class="form-control h-input p-1 text-center" name="height[]" placeholder="H">
+            </td>
+            <td>
+                <input type="text" class="form-control w-input p-1 text-center" name="width[]" placeholder="W">
+            </td>
+            <td>
+                <div class="d-flex align-items-center gap-1">
+                    <input type="number" class="form-control pcx" name="pcs[]" min="0" step="any" value="${pcs || 1}">
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 row-unit-toggle" title="Feet / Inches" style="font-size: 11px; height: 32px; min-width: 28px;">ft</button>
+                </div>
             </td>
             <td>
                 <input type="text" class="form-control unit" name="unit[]"
@@ -473,6 +486,34 @@ $(document).ready(function () {
         calculateRow(row);
     });
 
+    // Auto-calc Qty from Height (H) x Width (W)
+    $(document).on('input change', '.h-input, .w-input', function () {
+        let row = $(this).closest('tr');
+        let h = parseFloat(row.find('.h-input').val()) || 0;
+        let w = parseFloat(row.find('.w-input').val()) || 0;
+        let unit = row.find('.row-unit-toggle').text().trim();
+        let qty = h * w;
+
+        if (unit === 'in') {
+            qty = qty * 12;
+        }
+
+        row.find('.pcx').val(qty.toFixed(2));
+        calculateRow(row);
+    });
+
+    // Feet / Inches Unit Toggle Button
+    $(document).on('click', '.row-unit-toggle', function () {
+        if ($(this).text().trim() === 'ft') {
+            $(this).text('in');
+            $(this).removeClass('btn-outline-secondary').addClass('btn-outline-primary');
+        } else {
+            $(this).text('ft');
+            $(this).removeClass('btn-outline-primary').addClass('btn-outline-secondary');
+        }
+        $(this).closest('tr').find('.h-input').trigger('input');
+    });
+
     $(document).on('input', '.amount', function () {
         calculateGrandTotal();
     });
@@ -481,9 +522,11 @@ $(document).ready(function () {
         let rate = parseFloat(row.find('.rate').val()) || 0;
         let pcs = parseFloat(row.find('.pcx').val()) || 0;
 
-        let gross = rate * pcs;
-        row.find('.gross-total').val(gross);
-        row.find('.amount').val(gross);
+        // In inches mode QTY is shown x12, but the amount is charged on the feet quantity
+        let billQty = (row.find('.row-unit-toggle').text().trim() === 'in') ? pcs / 12 : pcs;
+        let gross = rate * billQty;
+        row.find('.gross-total').val(gross.toFixed(2));
+        row.find('.amount').val(gross.toFixed(2));
 
         calculateGrandTotal();
     }
@@ -491,9 +534,9 @@ $(document).ready(function () {
     function calculateGrandTotal() {
         let total = 0;
         $('.amount').each(function () {
-            total += parseInt($(this).val()) || 0;
+            total += parseFloat($(this).val()) || 0;
         });
-        $('#grandTotal').val(total);
+        $('#grandTotal').val(total.toFixed(2));
         calculateRemainingDue();
     }
 
