@@ -32,7 +32,7 @@ class Product extends Model
     /**
      * Add stock quantity and update wholesale_price using weighted average.
      */
-    public function applyStockWithWeightedAverage(int $qty, float $rate, bool $save = true): void
+    public function applyStockWithWeightedAverage(float $qty, float $rate, bool $save = true): void
     {
         $oldStock = (float) ($this->initial_stock ?? 0);
         $oldPrice = (float) ($this->wholesale_price ?? 0);
@@ -45,7 +45,7 @@ class Product extends Model
                 $this->wholesale_price = round($rate, 2);
             }
 
-            $this->initial_stock = (int) ($oldStock + $qty);
+            $this->initial_stock = round($oldStock + $qty, 2);
         } elseif ($oldStock <= 0 && $rate > 0) {
             $this->wholesale_price = round($rate, 2);
         }
@@ -58,7 +58,7 @@ class Product extends Model
     /**
      * Reverse a previously applied stock quantity and rate contribution.
      */
-    public function reverseStockFromWeightedAverage(int $qty, float $rate, bool $save = true): void
+    public function reverseStockFromWeightedAverage(float $qty, float $rate, bool $save = true): void
     {
         $currentStock = (float) ($this->initial_stock ?? 0);
         $currentPrice = (float) ($this->wholesale_price ?? 0);
@@ -71,7 +71,7 @@ class Product extends Model
             }
         }
 
-        $this->initial_stock = (int) $remainingStock;
+        $this->initial_stock = round($remainingStock, 2);
 
         if ($save) {
             $this->save();

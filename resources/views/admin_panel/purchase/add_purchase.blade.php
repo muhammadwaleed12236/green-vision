@@ -954,10 +954,10 @@
             let h = parseFloat(row.find('.h-input').val()) || 0;
             let w = parseFloat(row.find('.w-input').val()) || 0;
             let unit = row.find('.row-unit-toggle').text().trim();
-            let qty = h * w;
+            let qty = (h * w) / 144;
 
             if (unit === 'in') {
-                qty = qty * 12;
+                qty = (h * w) * 12;
             }
 
             row.find('.pcx').val(qty.toFixed(2));
