@@ -34,6 +34,14 @@ class ChartOfAccountController extends Controller
         return redirect()->back()->with('success', 'Category added successfully!');
     }
 
+    public function deleteAccount($id)
+    {
+        $account = Account::findOrFail($id);
+        $account->delete();
+
+        return redirect()->back()->with('success', 'Account deleted successfully!');
+    }
+
     public function updateCategory(Request $request, $id)
     {
         $category = AccountCategory::findOrFail($id);

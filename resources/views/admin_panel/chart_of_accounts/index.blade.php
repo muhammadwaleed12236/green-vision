@@ -225,6 +225,13 @@
                                                     <i class="fas fa-{{ $account->status ? 'ban' : 'check' }}"></i> {{ $account->status ? 'Deactivate' : 'Activate' }}
                                                 </button>
                                             </form>
+                                            <form action="{{ route('chart-of-accounts.account.delete', $account->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this account?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-danger ms-1" title="Delete Account">
+                                                    <i class="fas fa-trash"></i> Delete
+                                                </button>
+                                            </form>
                                         </span>
                                     </td>
                                 </tr>
