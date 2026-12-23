@@ -91,10 +91,12 @@ class ExpenseController extends Controller
 
             // Sare expenses fetch karna including job assignment expenses
             $expenses = AddExpense::with('expense')->where('admin_or_user_id', $userId)->orderBy('expense_date', 'desc')->get();
+            $accounts = \App\Models\Account::where('status', 1)->orderBy('name')->get();
 
             return view('admin_panel.expense.add_expenses', [
                 'expenseCategories' => $expenseCategories,
                 'expenses' => $expenses,
+                'accounts' => $accounts,
             ]);
         } else {
             return redirect()->back();
@@ -120,7 +122,7 @@ class ExpenseController extends Controller
             ]);
 
             // 🔥 Create Journal Voucher Entry for Expense
-            $this->createExpensePaymentJournal(
+            $jv = $this->createExpensePaymentJournal(
                 $expense ? $expense->id : null,
                 $request->expense_category,
                 $request->amount,
@@ -128,6 +130,11 @@ class ExpenseController extends Controller
                 ($request->title ?? '') . ' - ' . ($request->description ?? ''),
                 $addExpense->id
             );
+
+            if ($request->filled('account_id') && $jv) {
+                $jv->account_id = $request->account_id;
+                $jv->save();
+            }
 
             return redirect()->back()->with('success', 'Expense added successfully');
         } else {

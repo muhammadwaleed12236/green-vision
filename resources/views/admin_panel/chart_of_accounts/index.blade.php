@@ -17,6 +17,9 @@
                 <a class="btn btn-added" data-bs-toggle="modal" data-bs-target="#addAccountModal">
                     <img src="{{ asset('assets/img/icons/plus.svg') }}" alt="img" class="me-1">Add Account
                 </a>
+                <a class="btn btn-added ms-2" data-bs-toggle="modal" data-bs-target="#transferAmountModal">
+                    <i class="fas fa-exchange-alt me-1"></i>Transfer Amount
+                </a>
             </div>
         </div>
 
@@ -314,6 +317,61 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Create Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Transfer Amount Modal -->
+<div class="modal fade" id="transferAmountModal" tabindex="-1" aria-labelledby="transferAmountModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="transferAmountModalLabel">Transfer Amount Between Accounts</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ route('chart-of-accounts.account.transfer') }}" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">From Account (Jis se bhejna hai)</label>
+                        <select name="from_account_id" class="form-select" required>
+                            <option value="">-- Select Account --</option>
+                            @foreach($categories as $category)
+                                @foreach($category->accounts->where('status', 1) as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->name }} ({{ $category->name }})</option>
+                                @endforeach
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">To Account (Jis mein bhejna hai)</label>
+                        <select name="to_account_id" class="form-select" required>
+                            <option value="">-- Select Account --</option>
+                            @foreach($categories as $category)
+                                @foreach($category->accounts->where('status', 1) as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->name }} ({{ $category->name }})</option>
+                                @endforeach
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Amount</label>
+                        <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Date</label>
+                        <input type="date" name="date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description (Optional)</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Transfer note..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Transfer</button>
                 </div>
             </form>
         </div>

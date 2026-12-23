@@ -272,6 +272,15 @@
                         </select>
                     </div>
                     <div class="mb-3">
+                        <label class="form-label">Payment Account</label>
+                        <select class="form-control" name="account_id" required>
+                            <option value="">-- Select Account --</option>
+                            @foreach($accounts as $account)
+                                <option value="{{ $account->id }}">{{ $account->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label">Title/Description</label>
                         <input type="text" class="form-control" name="title" placeholder="Enter description">
                     </div>
@@ -282,10 +291,6 @@
                     <div class="mb-3">
                         <label class="form-label">Date</label>
                         <input type="date" class="form-control" name="date" value="{{ date('Y-m-d') }}" required>
-                    </div>
-                    <div class="">
-                        <label class="form-label">Description</label>
-                        <textarea class="form-control" name="description"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -313,6 +318,15 @@
                             <option value="">Select Category</option>
                             @foreach($expenseCategories as $category)
                                 <option value="{{ $category->expense_name }}">{{ $category->expense_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Account</label>
+                        <select class="form-control" name="account_id" required>
+                            <option value="">-- Select Account --</option>
+                            @foreach($accounts as $account)
+                                <option value="{{ $account->id }}">{{ $account->name }}</option>
                             @endforeach
                         </select>
                     </div>

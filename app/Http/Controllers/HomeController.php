@@ -67,16 +67,16 @@ class HomeController extends Controller
 
         // Payment In & Out
         $todayPaymentIn = JournalVoucher::where('voucher_type', 'receipt')->whereDate('voucher_date', now()->toDateString())->sum('credit_amount') 
-            + CashBook::whereDate('date', now()->toDateString())->sum('debit');
+            + CashBook::whereDate('date', now()->toDateString())->where('title', 'not like', 'Transfer %')->sum('debit');
         
         $overallReceived = JournalVoucher::where('voucher_type', 'receipt')->sum('credit_amount') 
-            + CashBook::sum('debit');
+            + CashBook::where('title', 'not like', 'Transfer %')->sum('debit');
 
         $todayPaymentOut = JournalVoucher::where('voucher_type', 'payment')->whereDate('voucher_date', now()->toDateString())->sum('debit_amount') 
-            + CashBook::whereDate('date', now()->toDateString())->sum('credit');
+            + CashBook::whereDate('date', now()->toDateString())->where('title', 'not like', 'Transfer %')->sum('credit');
 
         $overallSettled = JournalVoucher::where('voucher_type', 'payment')->sum('debit_amount') 
-            + CashBook::sum('credit');
+            + CashBook::where('title', 'not like', 'Transfer %')->sum('credit');
 
         // Today's Sales & Purchases
         $todaySales = LocalSale::whereDate('created_at', now()->toDateString())->sum('net_amount');

@@ -42,6 +42,46 @@ class ChartOfAccountController extends Controller
         return redirect()->back()->with('success', 'Account deleted successfully!');
     }
 
+    public function transferAmount(Request $request)
+    {
+        $request->validate([
+            'from_account_id' => 'required|exists:accounts,id',
+            'to_account_id' => 'required|exists:accounts,id|different:from_account_id',
+            'amount' => 'required|numeric|min:0.01',
+            'date' => 'required|date',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $fromAccount = Account::findOrFail($request->from_account_id);
+        $toAccount = Account::findOrFail($request->to_account_id);
+
+        DB::transaction(function () use ($request, $fromAccount, $toAccount) {
+            CashBook::create([
+                'admin_or_user_id' => auth()->id(),
+                'account_id' => $fromAccount->id,
+                'date' => $request->date,
+                'title' => 'Transfer to ' . $toAccount->name,
+                'description' => $request->description ?? ('Amount transferred to ' . $toAccount->name),
+                'debit' => 0,
+                'credit' => $request->amount,
+                'balance' => 0,
+            ]);
+
+            CashBook::create([
+                'admin_or_user_id' => auth()->id(),
+                'account_id' => $toAccount->id,
+                'date' => $request->date,
+                'title' => 'Transfer from ' . $fromAccount->name,
+                'description' => $request->description ?? ('Amount received from ' . $fromAccount->name),
+                'debit' => $request->amount,
+                'credit' => 0,
+                'balance' => 0,
+            ]);
+        });
+
+        return redirect()->back()->with('success', 'Amount transferred successfully!');
+    }
+
     public function updateCategory(Request $request, $id)
     {
         $category = AccountCategory::findOrFail($id);

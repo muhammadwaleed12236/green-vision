@@ -429,6 +429,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/chart-of-accounts/account/update/{id}', [ChartOfAccountController::class, 'updateAccount'])->name('chart-of-accounts.account.update');
     Route::post('/chart-of-accounts/account/toggle/{id}', [ChartOfAccountController::class, 'toggleAccountStatus'])->name('chart-of-accounts.account.toggle');
     Route::delete('/chart-of-accounts/account/delete/{id}', [ChartOfAccountController::class, 'deleteAccount'])->name('chart-of-accounts.account.delete');
+    Route::post('/chart-of-accounts/account/transfer', [ChartOfAccountController::class, 'transferAmount'])->name('chart-of-accounts.account.transfer');
 
     // ========================= WIZARD ROUTES =========================
     Route::get('/wizard', [WizardController::class, 'index'])->name('wizard.index');
