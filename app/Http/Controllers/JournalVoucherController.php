@@ -172,7 +172,8 @@ class JournalVoucherController extends Controller
     {
         $request->validate([
             'party_type' => 'required',
-            'party_id' => 'required',
+            'party_id' => 'required_unless:party_type,other|nullable',
+            'party_name' => 'required_if:party_type,other|nullable|string|max:255',
             'amount' => 'required|numeric|min:0.01',
             'voucher_date' => 'required|date',
         ]);
@@ -180,7 +181,10 @@ class JournalVoucherController extends Controller
         DB::beginTransaction();
         try {
             $voucherNo = JournalVoucher::generateVoucherNo('payment');
-            $partyName = $this->getPartyName($request->party_type, $request->party_id);
+            $partyId = $request->party_type === 'other' ? null : $request->party_id;
+            $partyName = $request->party_type === 'other'
+                ? $request->party_name
+                : $this->getPartyName($request->party_type, $request->party_id);
 
             // Create voucher
             $voucher = JournalVoucher::create([
@@ -189,7 +193,7 @@ class JournalVoucherController extends Controller
                 'voucher_date' => $request->voucher_date,
                 'voucher_type' => 'payment',
                 'party_type' => $request->party_type,
-                'party_id' => $request->party_id,
+                'party_id' => $partyId,
                 'party_name' => $partyName,
                 'account_id' => $request->account_id,
                 'account_head' => $request->account_head ?? 'Payment',

@@ -820,6 +820,13 @@ class JobOrderController extends Controller
     {
         $sale = LocalSale::findOrFail($saleId);
 
+        if ($sale->party_type === 'walkin' && floatval($sale->remaining_amount) > 0.01) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Walk-in booking has remaining balance (RS ' . number_format($sale->remaining_amount, 2) . '). Please use Update Invoice to collect the remaining payment and convert to Sale.'
+            ], 400);
+        }
+
         $sale->job_status   = 'completed';
         $sale->completed_at = now();
         $sale->save();

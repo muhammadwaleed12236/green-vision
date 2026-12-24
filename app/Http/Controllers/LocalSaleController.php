@@ -108,10 +108,11 @@ class LocalSaleController extends Controller
             $netAmount = $grossTotal - $grossDiscount;
 
             $partyType = $request->party_type;
+            $saleType = $request->sale_type ?? 'sale';
             $advance = floatval($request->advance_amount ?? 0);
             $remaining = $netAmount - $advance;
 
-            if ($partyType === 'walkin') {
+            if ($partyType === 'walkin' && $saleType === 'sale') {
                 $advance = $netAmount;
                 $remaining = 0;
             }
@@ -689,7 +690,7 @@ class LocalSaleController extends Controller
             $remaining = $netAmount - $advance;
             $partyType = $request->party_type;
 
-            if ($partyType === 'walkin') {
+            if ($partyType === 'walkin' && $newType === 'sale') {
                 $advance = $netAmount;
                 $remaining = 0;
             }
@@ -1241,6 +1242,12 @@ class LocalSaleController extends Controller
             }
             if ($sale->sale_type === $targetType) {
                 return response()->json(['success' => false, 'message' => 'Already in target state'], 400);
+            }
+            if ($targetType === 'sale' && $partyType === 'walkin' && $remaining > 0.01) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Walk-in booking has remaining balance (RS ' . number_format($remaining, 2) . '). Please use Update Invoice to collect the remaining payment and convert to Sale.'
+                ], 400);
             }
 
             // 1. Target is booking

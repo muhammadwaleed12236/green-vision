@@ -204,12 +204,22 @@
 
                         <div class="table-responsive pch-wrap">
                             <table class="table table-bordered align-middle text-center" id="purchaseTable">
+                                <colgroup>
+                                    <col style="width: 5%">
+                                    <col style="width: 24%">
+                                    <col style="width: 8%">
+                                    <col style="width: 8%">
+                                    <col style="width: 13%">
+                                    <col style="width: 10%">
+                                    <col style="width: 11%">
+                                    <col style="width: 11%">
+                                    <col style="width: 10%">
+                                </colgroup>
                                 <thead>
                                     <tr>
                                         <th style="width: 5%">#</th>
                                         <th>Product Name</th>
-                                        <th>H</th>
-                                        <th>W</th>
+                                        <th colspan="2">Positions</th>
                                         <th>Quantity</th>
                                         <th>Unit</th>
                                         <th>Price/unit</th>
@@ -392,31 +402,22 @@
     }
 
     /* Column Widths */
-    #purchaseTable th:nth-child(1),
     #purchaseTable td:nth-child(1) { width: 5%; } /* # */
 
-    #purchaseTable th:nth-child(2),
     #purchaseTable td:nth-child(2) { width: 24%; } /* Product Name */
 
-    #purchaseTable th:nth-child(3),
     #purchaseTable td:nth-child(3) { width: 8%; } /* H */
 
-    #purchaseTable th:nth-child(4),
     #purchaseTable td:nth-child(4) { width: 8%; } /* W */
 
-    #purchaseTable th:nth-child(5),
     #purchaseTable td:nth-child(5) { width: 13%; } /* Quantity */
 
-    #purchaseTable th:nth-child(6),
     #purchaseTable td:nth-child(6) { width: 10%; } /* Unit */
 
-    #purchaseTable th:nth-child(7),
     #purchaseTable td:nth-child(7) { width: 11%; } /* Price/unit */
 
-    #purchaseTable th:nth-child(8),
     #purchaseTable td:nth-child(8) { width: 11%; } /* amount */
 
-    #purchaseTable th:nth-child(9),
     #purchaseTable td:nth-child(9) { width: 10%; } /* Action */
 
     /* Input Styling in Table */

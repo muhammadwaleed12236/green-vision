@@ -764,11 +764,12 @@
 
         if ($('#partyType').val() === 'walkin') {
             let saleType = $('input[name="sale_type"]:checked').val();
-            if (saleType === 'estimate') {
-                $('#remaining').val(net.toFixed(2));
-            } else {
+            if (saleType === 'sale') {
                 $('#advance').val(net.toFixed(2));
                 $('#remaining').val('0');
+            } else {
+                let adv = +$('#advance').val() || 0;
+                $('#remaining').val((net - adv).toFixed(2));
             }
         } else {
             let adv = parseFloat($('#advance').val()) || 0;
@@ -1053,12 +1054,12 @@
         let advance = parseFloat($('#advance').val()) || 0;
         let partyType = $('#partyType').val();
         let hasSplit = (($('#splitPaymentsJson').val() || '') !== '');
-        if (saleType !== 'estimate' && (advance > 0 || partyType === 'walkin') && !hasSplit && !$('select[name="account_id"]').val()) {
+        if (saleType !== 'estimate' && (advance > 0 || (partyType === 'walkin' && saleType === 'sale')) && !hasSplit && !$('select[name="account_id"]').val()) {
             errors.push('Please select a Payment Account or add a Split Payment.');
         }
 
-        // Walk-in: payment must equal the Paid Amount (full amount)
-        if (partyType === 'walkin' && saleType !== 'estimate') {
+        // Walk-in Sale: payment must equal the Paid Amount (full amount)
+        if (partyType === 'walkin' && saleType === 'sale') {
             let paidAmount = parseFloat($('#advance').val()) || 0;
             let splitSum = 0;
             try {
@@ -1128,15 +1129,22 @@
 
             if (t === 'walkin') {
                 $('#walkinName,#walkinPhone,#walkinAddress').removeClass('d-none');
-                $('#advance').val($('#grandTotal').val()).prop('readonly', true);
-                $('#advanceLabel').text('Paid Amount');
                 let saleType = $('input[name="sale_type"]:checked').val();
                 if (saleType === 'estimate') {
-                    $('#advance').val('');
+                    $('#advance').val('').prop('readonly', true);
+                    $('#advanceLabel').text('Paid Amount');
                     $('#advanceContainer').addClass('d-none');
                     $('#remainingContainer').removeClass('d-none');
                     $('#remainingContainer span').text('Net Total');
+                } else if (saleType === 'booking') {
+                    $('#advance').prop('readonly', false);
+                    $('#advanceLabel').text('Advance');
+                    $('#advanceContainer').removeClass('d-none');
+                    $('#remainingContainer').removeClass('d-none');
+                    $('#remainingContainer span').text('Remaining');
                 } else {
+                    $('#advance').val($('#grandTotal').val()).prop('readonly', true);
+                    $('#advanceLabel').text('Paid Amount');
                     $('#remaining').val('0');
                     $('#remainingContainer').addClass('d-none');
                 }
@@ -1262,15 +1270,14 @@
         if (data.length) {
             // Recalculate Remaining from the split-paid amount
             let net = parseFloat($('#netAmount').val()) || 0;
-            if ($('#partyType').val() === 'walkin') {
-                // Walk-in always pays the full amount, so Paid Amount stays = net total
-                let saleType = $('input[name="sale_type"]:checked').val();
+            let saleType = $('input[name="sale_type"]:checked').val();
+            if ($('#partyType').val() === 'walkin' && saleType === 'sale') {
+                // Walk-in Sale always pays the full amount, so Paid Amount stays = net total
                 $('#advance').val(net.toFixed(2));
-                if (saleType === 'estimate') {
-                    $('#remaining').val(net.toFixed(2));
-                } else {
-                    $('#remaining').val('0');
-                }
+                $('#remaining').val('0');
+            } else if ($('#partyType').val() === 'walkin' && saleType === 'estimate') {
+                $('#advance').val(net.toFixed(2));
+                $('#remaining').val(net.toFixed(2));
             } else {
                 $('#advance').val(total);
                 $('#remaining').val((net - total).toFixed(2));

@@ -355,13 +355,17 @@
                                 <option value="contractor">Contractor</option>
                                 <option value="staff">Staff</option>
                                 <option value="expense">Expense</option>
+                                <option value="other">Other</option>
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Select Party <span class="text-danger">*</span></label>
-                            <select name="party_id" id="payment_party_id" class="form-control" required>
-                                <option value="">Select party type first</option>
-                            </select>
+                            <div id="payment_party_select_wrap">
+                                <select name="party_id" id="payment_party_id" class="form-control" required>
+                                    <option value="">Select party type first</option>
+                                </select>
+                            </div>
+                            <input type="text" name="party_name" id="payment_party_name" class="form-control d-none" placeholder="Enter party name">
                         </div>
                     </div>
 
@@ -493,6 +497,17 @@ $(document).ready(function() {
     // Load parties when party type changes - PAYMENT
     $('#payment_party_type').on('change', function() {
         let type = $(this).val();
+        if (type === 'other') {
+            $('#payment_party_select_wrap').addClass('d-none');
+            $('#payment_party_id').prop('required', false).val('');
+            $('#payment_party_name').removeClass('d-none').prop('required', true).focus();
+            return;
+        }
+
+        $('#payment_party_name').addClass('d-none').prop('required', false).val('');
+        $('#payment_party_select_wrap').removeClass('d-none');
+        $('#payment_party_id').prop('required', true);
+
         if (!type) {
             $('#payment_party_id').html('<option value="">Select party type first</option>').trigger('change');
             return;
