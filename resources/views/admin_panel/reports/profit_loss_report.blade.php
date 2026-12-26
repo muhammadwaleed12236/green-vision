@@ -254,7 +254,7 @@
                             <div class="stat-label">Total Expenses</div>
                             <div class="stat-value text-danger">Rs. {{ number_format($summary['total_expenses'], 2) }}</div>
                             <div class="small text-muted">
-                                Op: {{ number_format($summary['operating_expenses'], 0) }}
+                                Op: {{ number_format($summary['business_operating_expenses'] ?? $summary['operating_expenses'], 0) }}
                                 &bull; Job: {{ number_format($summary['job_assignment_expenses'], 0) }}
                                 &bull; Staff: {{ number_format($summary['staff_payments'], 0) }}
                                 @if(($summary['home_expenses'] ?? 0) > 0)
@@ -457,7 +457,7 @@
                             <div class="col-md-3">
                                 <div class="p-3 rounded bg-light border">
                                     <div class="small text-muted">Operating / General Expenses</div>
-                                    <div class="fs-5 fw-bold text-danger">Rs. {{ number_format($summary['operating_expenses'], 2) }}</div>
+                                    <div class="fs-5 fw-bold text-danger">Rs. {{ number_format($summary['business_operating_expenses'] ?? $summary['operating_expenses'], 2) }}</div>
                                 </div>
                             </div>
                             <div class="col-md-3">
@@ -501,7 +501,7 @@
                                 </thead>
                                 <tbody>
                                     @forelse($expenseRows as $exp)
-                                    <tr class="expense-item-row" data-is-home="{{ !empty($exp['is_home']) ? '1' : '0' }}">
+                                    <tr class="expense-item-row" data-is-home="{{ !empty($exp['is_home']) ? '1' : '0' }}" data-amount="{{ $exp['amount'] }}">
                                         <td>{{ $exp['date'] }}</td>
                                         <td><span class="badge bg-secondary-subtle text-dark">{{ $exp['type'] }}</span></td>
                                         <td class="fw-medium">{{ $exp['name'] }}</td>
@@ -520,7 +520,7 @@
                                 <tfoot class="table-light fw-bold">
                                     <tr>
                                         <td colspan="4" class="text-end">TOTAL EXPENSES:</td>
-                                        <td class="text-end text-danger">Rs. {{ number_format($summary['total_expenses'], 2) }}</td>
+                                        <td class="text-end text-danger" id="expense-table-total">Rs. {{ number_format($summary['total_expenses'], 2) }}</td>
                                     </tr>
                                 </tfoot>
                                 @endif
@@ -561,16 +561,20 @@
         document.querySelectorAll('[aria-label="Expense Filter"] button').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
 
+        let visibleTotal = 0;
         document.querySelectorAll('.expense-item-row').forEach(row => {
             const isHome = row.getAttribute('data-is-home') === '1';
-            if (mode === 'all') {
-                row.style.display = '';
-            } else if (mode === 'home') {
-                row.style.display = isHome ? '' : 'none';
-            } else if (mode === 'business') {
-                row.style.display = isHome ? 'none' : '';
+            const show = mode === 'all' || (mode === 'home' && isHome) || (mode === 'business' && !isHome);
+            row.style.display = show ? '' : 'none';
+            if (show) {
+                visibleTotal += parseFloat(row.getAttribute('data-amount') || '0');
             }
         });
+
+        const totalEl = document.getElementById('expense-table-total');
+        if (totalEl) {
+            totalEl.textContent = 'Rs. ' + visibleTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
     }
 </script>
 
