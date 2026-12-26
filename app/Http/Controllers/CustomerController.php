@@ -171,7 +171,9 @@ class CustomerController extends Controller
                 ->get();
         }
 
-        return view('admin_panel.customer.customer_ledger', compact('CustomerLedgers', 'Salesmans'));
+        $accounts = \App\Models\Account::orderBy('name')->get();
+
+        return view('admin_panel.customer.customer_ledger', compact('CustomerLedgers', 'Salesmans', 'accounts'));
     }
 
     public function customer_recovery_store(Request $request)
@@ -196,7 +198,7 @@ class CustomerController extends Controller
 
         // 🔥 Create Journal Voucher Entry for Customer Payment
         $customer = $ledger->customer; // Assuming relationship exists
-        $this->createCustomerPaymentJournal(
+        $jv = $this->createCustomerPaymentJournal(
             $customer->id,
             $customer->customer_name,
             $request->amount_paid,
@@ -204,6 +206,11 @@ class CustomerController extends Controller
             $request->remarks ?: "Payment received from customer {$customer->customer_name}",
             $customerRecovery->id
         );
+
+        if ($jv && $request->filled('account_id')) {
+            $jv->account_id = $request->account_id;
+            $jv->save();
+        }
 
         return response()->json([
             'success' => true,

@@ -256,6 +256,15 @@
                         <input type="number" class="form-control" id="amount_paid" name="amount_paid" placeholder="Enter amount" required>
                     </div>
                     <div class="mb-3">
+                        <label for="account_id" class="form-label fw-bold">Receive in Account (Cash / Bank)</label>
+                        <select class="form-select" id="account_id" name="account_id">
+                            <option value="">-- Select Account (Optional) --</option>
+                            @foreach($accounts as $acc)
+                                <option value="{{ $acc->id }}">{{ $acc->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
                         <label for="date" class="form-label fw-bold">Payment Date <span class="text-danger">*</span></label>
                         <input type="date" class="form-control" id="date" name="date" value="{{ date('Y-m-d') }}" required>
                     </div>
