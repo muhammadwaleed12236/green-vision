@@ -245,6 +245,12 @@ class ProfitReportController extends Controller
             ->get();
 
         $operatingExpenses = (float) $operatingExpenseRecords->sum('amount');
+        $homeExpenses = (float) $operatingExpenseRecords->filter(function ($exp) {
+            $cat = mb_strtolower(trim($exp->category ?? ''));
+            $name = mb_strtolower(trim($exp->expense_name ?? ''));
+            return str_contains($cat, 'home') || str_contains($name, 'home');
+        })->sum('amount');
+        $businessOperatingExpenses = $operatingExpenses - $homeExpenses;
 
         // 2. Job Assignment Expenses from AddExpense
         $jobAssignmentRecords = AddExpense::where('add_expenses.admin_or_user_id', $userId)
@@ -280,10 +286,13 @@ class ProfitReportController extends Controller
         // Combine all expense rows for display
         $expenseRows = [];
         foreach ($operatingExpenseRecords as $exp) {
+            $isHome = str_contains(mb_strtolower(trim($exp->category ?? '')), 'home')
+                || str_contains(mb_strtolower(trim($exp->expense_name ?? '')), 'home');
             $expenseRows[] = [
                 'date' => Carbon::parse($exp->expense_date)->format('d M Y'),
                 'sort_date' => $exp->expense_date,
-                'type' => 'Operating Expense',
+                'type' => $isHome ? 'Home Expense' : 'Operating Expense',
+                'is_home' => $isHome,
                 'name' => $exp->expense_name,
                 'description' => $exp->description ?: '-',
                 'amount' => (float) $exp->amount,
@@ -328,6 +337,8 @@ class ProfitReportController extends Controller
             'gross_profit' => $grossProfit,
             'gross_margin_pct' => $grossMarginPct,
             'operating_expenses' => $operatingExpenses,
+            'business_operating_expenses' => $businessOperatingExpenses,
+            'home_expenses' => $homeExpenses,
             'job_assignment_expenses' => $jobAssignmentExpenses,
             'staff_payments' => $staffPayments,
             'total_expenses' => $totalExpenses,

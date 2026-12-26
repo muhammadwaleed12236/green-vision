@@ -257,6 +257,9 @@
                                 Op: {{ number_format($summary['operating_expenses'], 0) }}
                                 &bull; Job: {{ number_format($summary['job_assignment_expenses'], 0) }}
                                 &bull; Staff: {{ number_format($summary['staff_payments'], 0) }}
+                                @if(($summary['home_expenses'] ?? 0) > 0)
+                                    &bull; <span class="text-warning-emphasis fw-semibold">Home: {{ number_format($summary['home_expenses'], 0) }}</span>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -451,23 +454,37 @@
                     <!-- Tab 3: Expenses Subtracted -->
                     <div class="tab-pane fade" id="expenses-pane" role="tabpanel">
                         <div class="row g-3 mb-3">
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="p-3 rounded bg-light border">
                                     <div class="small text-muted">Operating / General Expenses</div>
                                     <div class="fs-5 fw-bold text-danger">Rs. {{ number_format($summary['operating_expenses'], 2) }}</div>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
+                                <div class="p-3 rounded bg-warning-subtle border border-warning">
+                                    <div class="small text-muted">Home Expenses (Alag)</div>
+                                    <div class="fs-5 fw-bold text-warning-emphasis">Rs. {{ number_format($summary['home_expenses'] ?? 0, 2) }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
                                 <div class="p-3 rounded bg-light border">
                                     <div class="small text-muted">Job Assignment Expenses</div>
                                     <div class="fs-5 fw-bold text-danger">Rs. {{ number_format($summary['job_assignment_expenses'], 2) }}</div>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="p-3 rounded bg-light border">
                                     <div class="small text-muted">Staff Salaries / Payments</div>
                                     <div class="fs-5 fw-bold text-danger">Rs. {{ number_format($summary['staff_payments'], 2) }}</div>
                                 </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Expense Filter">
+                                <button type="button" class="btn btn-outline-secondary active" onclick="filterExpenseRows('all', this)">All Expenses</button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="filterExpenseRows('business', this)">Business Only</button>
+                                <button type="button" class="btn btn-outline-warning text-dark" onclick="filterExpenseRows('home', this)">Home Expense Only</button>
                             </div>
                         </div>
 
@@ -484,7 +501,7 @@
                                 </thead>
                                 <tbody>
                                     @forelse($expenseRows as $exp)
-                                    <tr>
+                                    <tr class="expense-item-row" data-is-home="{{ !empty($exp['is_home']) ? '1' : '0' }}">
                                         <td>{{ $exp['date'] }}</td>
                                         <td><span class="badge bg-secondary-subtle text-dark">{{ $exp['type'] }}</span></td>
                                         <td class="fw-medium">{{ $exp['name'] }}</td>
@@ -538,6 +555,22 @@
             toInput.value = fmt(last);
         }
         fromInput.closest('form').submit();
+    }
+
+    function filterExpenseRows(mode, btn) {
+        document.querySelectorAll('[aria-label="Expense Filter"] button').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+
+        document.querySelectorAll('.expense-item-row').forEach(row => {
+            const isHome = row.getAttribute('data-is-home') === '1';
+            if (mode === 'all') {
+                row.style.display = '';
+            } else if (mode === 'home') {
+                row.style.display = isHome ? '' : 'none';
+            } else if (mode === 'business') {
+                row.style.display = isHome ? 'none' : '';
+            }
+        });
     }
 </script>
 
