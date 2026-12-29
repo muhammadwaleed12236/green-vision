@@ -153,6 +153,7 @@ class PurchaseController extends Controller
                 'pcs_carton' => json_encode(array_column($rows, 'pcs_carton')),
                 'grand_total' => (float) $request->grand_total,
                 'paid_amount' => (float) ($request->paid_amount ?? 0),
+                'remark' => $request->remark,
             ]);
 
             // ================= UPDATE PRODUCT STOCK =================
@@ -457,6 +458,7 @@ class PurchaseController extends Controller
                 'amount' => json_encode(array_column($rows, 'amount')),
                 'grand_total' => $newGrandTotal,
                 'paid_amount' => $newPaidAmount,
+                'remark' => $request->remark,
             ]);
 
             // ================= SYNC JOURNAL VOUCHER (PAYMENT) =================

@@ -184,6 +184,12 @@
                                 <h6 class="mb-0" id="modal-party"></h6>
                             </div>
                         </div>
+                        <div class="row mt-2" id="modal-remark-row" style="display: none;">
+                            <div class="col-12">
+                                <small class="text-muted">Remark</small>
+                                <p class="mb-0 text-dark" id="modal-remark"></p>
+                            </div>
+                        </div>
                     </div>
                     
                     <!-- Items Table -->
@@ -369,6 +375,7 @@
                                                     data-pcs='@json($pcsArr)'
                                                     data-amounts='@json($amounts)'
                                                     data-total="{{ number_format($purchase->grand_total) }}"
+                                                    data-remark="{{ $purchase->remark ?? '' }}"
                                                     data-status="{{ $purchase->return_status == 1 ? 'Returned' : 'Completed' }}"
                                                     data-invoice-url="{{ route('purchase.invoice', $purchase->id) }}"
                                                     title="Quick View">
@@ -447,6 +454,7 @@
             let pcs = $(this).data('pcs') || [];
             let amounts = $(this).data('amounts') || [];
             let total = $(this).data('total');
+            let remark = $(this).data('remark');
             let status = $(this).data('status');
             let invoiceUrl = $(this).data('invoice-url');
 
@@ -454,6 +462,13 @@
             $('#modal-invoice').text(invoice);
             $('#modal-date').text(date);
             $('#modal-party').text(party);
+            if (remark) {
+                $('#modal-remark').text(remark);
+                $('#modal-remark-row').show();
+            } else {
+                $('#modal-remark').text('');
+                $('#modal-remark-row').hide();
+            }
             $('#modal-total').text('PKR ' + total);
             $('#modal-status').text(status);
             $('#modal-invoice-btn').attr('href', invoiceUrl);

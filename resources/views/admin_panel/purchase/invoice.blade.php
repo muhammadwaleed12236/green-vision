@@ -99,6 +99,12 @@
 </tr>
 </table>
 
+@if(!empty($purchase->remark))
+<div class="mt-3 p-2 border rounded bg-light">
+    <strong>Remark:</strong> {{ $purchase->remark }}
+</div>
+@endif
+
 {{-- ================= FOOTER ================= --}}
 <div class="row mt-4">
     <div class="col-md-6">

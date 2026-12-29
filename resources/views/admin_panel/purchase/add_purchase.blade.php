@@ -232,21 +232,25 @@
                                 </tbody>
                                 <tfoot>
                                     <tr>
-                                        <td colspan="7" class="text-end fw-bold">Grand Total:</td>
+                                        <td colspan="5" rowspan="3" class="align-top text-start pe-3">
+                                            <label for="remark" class="form-label fw-bold">Remark</label>
+                                            <textarea class="form-control" id="remark" name="remark" rows="4" placeholder="Enter any remarks (optional)">{{ old('remark') }}</textarea>
+                                        </td>
+                                        <td colspan="2" class="text-end fw-bold">Grand Total:</td>
                                         <td><input type="number"
                                                 class="form-control form-control-lg fw-bold text-center" id="grandTotal"
                                                 name="grand_total" readonly></td>
                                         <td></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="7" class="text-end fw-bold">Amount Paid to Vendor:</td>
+                                        <td colspan="2" class="text-end fw-bold">Amount Paid to Vendor:</td>
                                         <td><input type="number"
                                                 class="form-control form-control-lg fw-bold text-center text-success" id="paidAmount"
                                                 name="paid_amount" min="0" value="0"></td>
                                         <td></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="7" class="text-end fw-bold">Remaining Due:</td>
+                                        <td colspan="2" class="text-end fw-bold">Remaining Due:</td>
                                         <td><input type="number"
                                                 class="form-control form-control-lg fw-bold text-center text-danger" id="remainingDue"
                                                 name="remaining_due" value="0" readonly></td>
