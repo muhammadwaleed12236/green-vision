@@ -385,7 +385,7 @@
                     <div class="card mb-3">
                         <div class="card-body">
                             <div class="row g-3">
-                                 <div class="col-md-3">
+                                 <div class="col-md-2">
                                      <label>Party Type</label>
                                      <select id="partyType" name="party_type" class="form-control">
                                          <option value="customer" {{ (old('party_type') ?? ($cloneEstimate?->party_type ?? '')) == 'customer' ? 'selected' : '' }}>Customer</option>
@@ -403,6 +403,7 @@
                                                 @foreach ($Customers as $c)
                                                     <option value="{{ $c->id }}" data-phone="{{ $c->phone_number }}"
                                                         data-address="{{ $c->address }}"
+                                                        data-balance="{{ $customerBalances[$c->id] ?? 0 }}"
                                                         {{ old('customer_id') == $c->id ? 'selected' : '' }}>
                                                         {{ $c->customer_name ?? $c->shop_name }}
                                                     </option>
@@ -429,7 +430,7 @@
                                      </select>
                                  </div>
 
-                                 <div class="col-md-3 readonly-wrap">
+                                 <div class="col-md-2 readonly-wrap">
                                      <label>Phone</label>
                                      <input id="phone" class="form-control readonly-box" readonly>
                                  </div>
@@ -437,6 +438,11 @@
                                  <div class="col-md-3 readonly-wrap">
                                      <label>Address</label>
                                      <input id="address" class="form-control readonly-box" readonly>
+                                 </div>
+
+                                 <div class="col-md-2 readonly-wrap" id="previousBalanceWrap">
+                                     <label>Previous Balance</label>
+                                     <input id="previousBalance" class="form-control readonly-box" readonly>
                                  </div>
 
                                  <div class="col-md-3 d-none" id="walkinName">
@@ -710,6 +716,8 @@
         if (t === 'vendor') {
             $('#vendorBox').removeClass('d-none');
             $('.readonly-wrap').removeClass('d-none');
+            $('#previousBalanceWrap').addClass('d-none');
+            $('#previousBalance').val('');
         }
 
         if (t === 'walkin') {
@@ -744,6 +752,8 @@
         let o = $('option:selected', this);
         $('#phone').val(o.data('phone') || '');
         $('#address').val(o.data('address') || '');
+        let bal = o.data('balance');
+        $('#previousBalance').val($(this).val() ? (parseFloat(bal || 0).toFixed(2)) : '');
     });
 
     $('#vendor').on('change', function () {

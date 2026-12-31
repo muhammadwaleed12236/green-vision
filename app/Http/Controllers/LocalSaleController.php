@@ -27,8 +27,13 @@ class LocalSaleController extends Controller
                 ->first();
         }
 
+        $customerBalances = CustomerLedger::where('admin_or_user_id', $userId)
+            ->orderBy('id', 'asc')
+            ->pluck('closing_balance', 'customer_id');
+
         return view('admin_panel.local_sale.add_sale', [
             'Customers' => Customer::where('admin_or_user_id', $userId)->get(),
+            'customerBalances' => $customerBalances,
             'Vendors' => Vendor::where('admin_or_user_id', $userId)->get(),
             'Accounts' => Account::all(),
             'cloneEstimate' => $cloneEstimate,
